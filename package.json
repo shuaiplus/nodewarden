@@ -32,8 +32,9 @@
     "test:import-org-folder-filing": "tsx --test scripts/import-org-folder-filing.test.ts",
     "test:export-bitwarden-org": "tsx --test scripts/export-bitwarden-org.test.ts",
     "test:hide-password": "tsx --test scripts/hide-password.test.ts",
+    "test:backup-org-restore": "tsx --test scripts/backup-org-restore.test.ts",
     "typecheck": "tsc --noEmit && tsc -p webapp/tsconfig.json --noEmit",
-    "test": "npm run typecheck && npm run i18n:validate && npm run test:config-compatibility && npm run test:web-crypto && npm run test:notifications-security && npm run test:organizations && npm run test:org-repo-sql && npm run test:org-crypto && npm run test:import-bitwarden-org && npm run test:import-org-folder-filing && npm run test:export-bitwarden-org && npm run test:hide-password && npm run test:vault-compatibility && npm run test:webauthn-connectors",
+    "test": "npm run typecheck && npm run i18n:validate && npm run test:config-compatibility && npm run test:web-crypto && npm run test:notifications-security && npm run test:organizations && npm run test:org-repo-sql && npm run test:org-crypto && npm run test:backup-org-restore && npm run test:import-bitwarden-org && npm run test:import-org-folder-filing && npm run test:export-bitwarden-org && npm run test:hide-password && npm run test:vault-compatibility && npm run test:webauthn-connectors",
     "deploy": "wrangler deploy",
     "deploy:kv": "node scripts/ensure-kv.cjs && wrangler deploy -c wrangler.kv.toml",
     "deploy:demo": "npm run build:demo && wrangler pages deploy dist --project-name nw-demo"
