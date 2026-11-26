@@ -128,6 +128,7 @@ function baseDb(): Record<string, SqlRow[]> {
         status: 2,
         type: 0,
         access_all: 1,
+        restrict_personal: 1,
         creation_date: NOW,
         revision_date: NOW,
       },
@@ -477,10 +478,11 @@ test('restore of an org-bearing archive preserves the full organization layer', 
 
   // Membership with the wrapped org key survived intact.
   const membership = raw
-    .prepare('SELECT user_id, key, status FROM organization_users WHERE id = ?')
-    .get(ORG_USER_CONFIRMED) as { user_id: string; key: string; status: number };
+    .prepare('SELECT user_id, key, status, restrict_personal FROM organization_users WHERE id = ?')
+    .get(ORG_USER_CONFIRMED) as { user_id: string; key: string; status: number; restrict_personal: number };
   assert.equal(membership.user_id, USER_B);
   assert.equal(membership.key, 'wrapped-org-key-for-b');
+  assert.equal(membership.restrict_personal, 1, 'the personal-item restriction survives restore');
 
   // The invited member kept its null user (not silently dropped or re-bound).
   const invited = raw

@@ -42,8 +42,9 @@ interface VaultPageProps {
   folders: Folder[];
   /** Organization collections with decrypted names. */
   collections?: VaultCollection[];
-  /** Confirmed organizations with decrypted names. type: 0=Owner 1=Admin 2=User. */
-  organizations?: Array<{ id: string; name: string; keyAvailable: boolean; type: number }>;
+  /** Confirmed organizations with decrypted names. type: 0=Owner 1=Admin 2=User.
+   * restrictsPersonalItems: the owner limited this member to org items. */
+  organizations?: Array<{ id: string; name: string; keyAvailable: boolean; type: number; restrictsPersonalItems: boolean }>;
   loading: boolean;
   error: string;
   emailForReprompt: string;
@@ -657,6 +658,16 @@ const folderName = useCallback((id: string | null | undefined): string => {
     return cipherTypeLabel(Number(cipher.type || 1));
   }, [cipherMetaById]);
 
+  // Organization sharing is offered for personal, active items when the
+  // account has at least one confirmed organization with an available key.
+  const shareableOrganizations = useMemo(
+    () => (props.organizations || []).filter((organization) => organization.keyAvailable),
+    [props.organizations]
+  );
+  // Any confirmed membership with the personal-vault restriction removes the
+  // personal ownership option entirely (server enforces it regardless).
+  const personalItemsRestricted = (props.organizations || []).some((organization) => organization.restrictsPersonalItems);
+
   const handleListScroll = useCallback((top: number): void => {
     const bucket = Math.floor(Math.max(0, top) / VAULT_LIST_ROW_HEIGHT);
     if (bucket === listScrollBucketRef.current) return;
@@ -665,7 +676,16 @@ const folderName = useCallback((id: string | null | undefined): string => {
   }, []);
 
   const startCreate = useCallback((type: number): void => {
-    setDraft(createEmptyDraft(type));
+    const draft = createEmptyDraft(type);
+    // Restricted members save into an organization by default; the editor
+    // hides the personal option so the default is also the only choice.
+    // Prefer the organization that imposed the restriction.
+    if (personalItemsRestricted && shareableOrganizations.length > 0) {
+      draft.organizationId = (shareableOrganizations.find(
+        (organization) => organization.restrictsPersonalItems
+      ) || shareableOrganizations[0]).id;
+    }
+    setDraft(draft);
     setIsCreating(true);
     setIsEditing(true);
     setCreateMenuOpen(false);
@@ -678,7 +698,7 @@ const folderName = useCallback((id: string | null | undefined): string => {
     if (isMobileLayout) setMobilePanel('edit');
     setMobileSidebarOpen(false);
     if (type === 5) void seedSshDefaults();
-  }, [isMobileLayout]);
+  }, [isMobileLayout, personalItemsRestricted, shareableOrganizations]);
 
   const startEdit = useCallback((): void => {
     if (!selectedCipher) return;
@@ -896,12 +916,6 @@ const folderName = useCallback((id: string | null | undefined): string => {
     }
   }
 
-  // Organization sharing is offered for personal, active items when the
-  // account has at least one confirmed organization with an available key.
-  const shareableOrganizations = useMemo(
-    () => (props.organizations || []).filter((organization) => organization.keyAvailable),
-    [props.organizations]
-  );
   const canShareToOrganization = (cipher: Cipher): boolean =>
     !!props.onShareVaultItemToOrganization &&
     !cipher.organizationId &&

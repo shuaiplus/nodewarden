@@ -101,6 +101,7 @@ CREATE TABLE IF NOT EXISTS organization_users (
   status INTEGER NOT NULL DEFAULT 0,
   type INTEGER NOT NULL DEFAULT 2,
   access_all INTEGER NOT NULL DEFAULT 0,
+  restrict_personal INTEGER NOT NULL DEFAULT 0,
   creation_date TEXT NOT NULL,
   revision_date TEXT NOT NULL,
   FOREIGN KEY (organization_id) REFERENCES organizations(id) ON DELETE CASCADE,

@@ -269,7 +269,7 @@ export default function App() {
   const [decryptedSends, setDecryptedSends] = useState<Send[]>([]);
   const [orgKeys, setOrgKeys] = useState<OrgKeyMap | null>(null);
   const [decryptedCollections, setDecryptedCollections] = useState<VaultCollection[]>([]);
-  const [decryptedOrganizations, setDecryptedOrganizations] = useState<Array<{ id: string; name: string; keyAvailable: boolean; type: number }>>([]);
+  const [decryptedOrganizations, setDecryptedOrganizations] = useState<Array<{ id: string; name: string; keyAvailable: boolean; type: number; restrictsPersonalItems: boolean }>>([]);
   const [demoUsers, setDemoUsers] = useState<AdminUser[]>(() => DEMO_ADMIN_USERS.map((user) => ({ ...user })));
   const [demoInvites, setDemoInvites] = useState<AdminInvite[]>(() => DEMO_ADMIN_INVITES.map((invite) => ({ ...invite })));
   const [demoAuthorizedDevices, setDemoAuthorizedDevices] = useState<AuthorizedDevice[]>(() => DEMO_AUTHORIZED_DEVICES.map((device) => ({ ...device })));
@@ -1336,7 +1336,7 @@ export default function App() {
   // Resolve organization decryption keys: each confirmed org's key arrives in
   // the profile encrypted with this user's RSA public key. Unwrapping needs
   // the user's private key (itself encrypted with the user symmetric key).
-  const profileOrganizations = (profile?.organizations || []) as Array<{ id: string; name: string; key: string | null; status: number; type: number }>;
+  const profileOrganizations = (profile?.organizations || []) as Array<{ id: string; name: string; key: string | null; status: number; type: number; restrictPersonalItems?: boolean }>;
   const orgKeyResolveKey = profileOrganizations
     .map((org) => `${org.id}:${org.key || ''}:${org.status}`)
     .join('|');
@@ -1353,6 +1353,7 @@ export default function App() {
           name: looksLikeEncString(org.name) ? '' : String(org.name || ''),
           keyAvailable: false,
           type: Number.isFinite(Number(org.type)) ? Number(org.type) : 2,
+          restrictsPersonalItems: !!org.restrictPersonalItems,
         })));
       }
       return;
@@ -1370,12 +1371,13 @@ export default function App() {
             name: looksLikeEncString(org.name) ? '' : String(org.name || ''),
             keyAvailable: false,
             type: Number.isFinite(Number(org.type)) ? Number(org.type) : 2,
+            restrictsPersonalItems: !!org.restrictPersonalItems,
           })));
         }
         return;
       }
       const nextKeys: OrgKeyMap = {};
-      const nextOrganizations: Array<{ id: string; name: string; keyAvailable: boolean; type: number }> = [];
+      const nextOrganizations: Array<{ id: string; name: string; keyAvailable: boolean; type: number; restrictsPersonalItems: boolean }> = [];
       for (const org of organizations) {
         const parts = await unwrapOrganizationKey(org.id, org.key, privateKeyPkcs8);
         let name = '';
@@ -1396,7 +1398,7 @@ export default function App() {
         if (parts) {
           nextKeys[org.id] = { encB64: parts.encB64, macB64: parts.macB64 };
         }
-        nextOrganizations.push({ id: org.id, name, keyAvailable: !!parts, type: Number.isFinite(Number(org.type)) ? Number(org.type) : 2 });
+        nextOrganizations.push({ id: org.id, name, keyAvailable: !!parts, type: Number.isFinite(Number(org.type)) ? Number(org.type) : 2, restrictsPersonalItems: !!org.restrictPersonalItems });
       }
       if (active) {
         setOrgKeys(Object.keys(nextKeys).length ? nextKeys : null);

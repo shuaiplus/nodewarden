@@ -1176,6 +1176,12 @@ export async function handleCreateCipher(request: Request, env: Env, userId: str
     if (!folderOk) return errorResponse('Folder not found', 404);
   }
 
+  // Membership restriction (family/parental control): a member flagged
+  // "organization items only" cannot create personal vault items.
+  if (await storage.userHasPersonalVaultRestriction(userId)) {
+    return errorResponse('This account can only add items to an organization. Choose an organization before saving.', 403);
+  }
+
   await storage.saveCipher(cipher);
   const revisionDate = await storage.updateRevisionDate(userId);
   notifyVaultSyncForRequest(request, env, userId, revisionDate);

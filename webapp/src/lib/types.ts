@@ -31,6 +31,8 @@ export interface ProfileOrganization {
   key: string | null;
   status: number;
   type: number;
+  /** Owner-set: member cannot create personal vault items (org-only member). */
+  restrictPersonalItems?: boolean;
   [k: string]: unknown;
 }
 

@@ -42,7 +42,8 @@ async function fixture(ctx: TestContext) {
       public_key TEXT, billing_email TEXT, creation_date TEXT, revision_date TEXT);
     CREATE TABLE organization_users(id TEXT PRIMARY KEY, organization_id TEXT,
       user_id TEXT, email TEXT, key TEXT, status INTEGER, type INTEGER,
-      access_all INTEGER, creation_date TEXT, revision_date TEXT);
+      access_all INTEGER, restrict_personal INTEGER NOT NULL DEFAULT 0,
+      creation_date TEXT, revision_date TEXT);
     CREATE TABLE collections(id TEXT PRIMARY KEY, organization_id TEXT, name TEXT,
       external_id TEXT, creation_date TEXT, revision_date TEXT);
     CREATE TABLE collection_users(collection_id TEXT, organization_user_id TEXT,
@@ -64,6 +65,9 @@ async function fixture(ctx: TestContext) {
       };
       return statement;
     },
+    // Sequential execution is sufficient for the tests; production relies on
+    // D1's atomic batches.
+    async batch(statements: any[]) { for (const statement of statements) await statement.run(); },
   };
   ctx.mock.method(StorageService.prototype, 'updateRevisionDate', async () => revision);
   ctx.mock.method(StorageService.prototype, 'createAuditLog', async () => {});
@@ -334,4 +338,54 @@ test('automatic item-key repair preserves linked metadata and the intentional re
   assert.equal(await decryptStr(saved.name, itemEnc, itemMac), 'Initial title');
   assert.equal(await decryptStr(saved.fields![0].name!, itemEnc, itemMac), 'Linked username');
   assert.equal('lastKnownRevisionDate' in saved, false);
+});
+
+test('members restricted to organization items cannot create personal items', async (ctx) => {
+  const f = await fixture(ctx);
+  const orgId = '00000000-0000-4000-8000-000000000010';
+  const collectionId = '00000000-0000-4000-8000-000000000011';
+  const encName = await encrypt('Org item name');
+  f.sqlite.prepare('INSERT INTO organizations (id, name, private_key, creation_date, revision_date) VALUES (?, ?, ?, ?, ?)')
+    .run(orgId, 'Family', 'k', revision, revision);
+  f.sqlite.prepare('INSERT INTO organization_users (id, organization_id, user_id, email, status, type, access_all, restrict_personal, creation_date, revision_date) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .run('ou-restricted', orgId, owner, 'kid@example.test', 2, 2, 1, 1, revision, revision);
+  f.sqlite.prepare('INSERT INTO collections (id, organization_id, name, creation_date, revision_date) VALUES (?, ?, ?, ?, ?)')
+    .run(collectionId, orgId, 'enc-collection', revision, revision);
+
+  // Personal create is rejected.
+  const personal = await f.route('/api/ciphers', 'POST', { name: await encrypt('Personal try'), type: 1 });
+  assert.equal(personal.status, 403);
+
+  // Org create still works.
+  const orgCreate = await f.route('/api/ciphers', 'POST', {
+    name: encName, type: 1, organizationId: orgId, collectionIds: [collectionId],
+  });
+  assert.equal(orgCreate.status, 200);
+
+  // The restriction also covers the ACCEPTED window (registered but not yet
+  // owner-confirmed): no personal-items gap before confirmation.
+  f.sqlite.prepare('UPDATE organization_users SET status = 1 WHERE id = ?').run('ou-restricted');
+  const acceptedPersonal = await f.route('/api/ciphers', 'POST', { name: await encrypt('Accepted try'), type: 1 });
+  assert.equal(acceptedPersonal.status, 403);
+
+  // Lifting the restriction re-enables personal creation (owner edit path
+  // uses the same conditional update as the permissions editor).
+  f.sqlite.prepare('UPDATE organization_users SET status = 2, restrict_personal = 0 WHERE id = ?').run('ou-restricted');
+  const allowed = await f.route('/api/ciphers', 'POST', { name: await encrypt('Personal ok'), type: 1 });
+  assert.equal(allowed.status, 200);
+});
+
+test('unrestricted members keep personal creation', async (ctx) => {
+  const f = await fixture(ctx);
+  const orgId = '00000000-0000-4000-8000-000000000010';
+  const collectionId = '00000000-0000-4000-8000-000000000011';
+  f.sqlite.prepare('INSERT INTO organizations (id, name, private_key, creation_date, revision_date) VALUES (?, ?, ?, ?, ?)')
+    .run(orgId, 'Family', 'k', revision, revision);
+  f.sqlite.prepare('INSERT INTO organization_users (id, organization_id, user_id, email, status, type, access_all, restrict_personal, creation_date, revision_date) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .run('ou-free', orgId, owner, 'kid@example.test', 2, 2, 1, 0, revision, revision);
+  f.sqlite.prepare('INSERT INTO collections (id, organization_id, name, creation_date, revision_date) VALUES (?, ?, ?, ?, ?)')
+    .run(collectionId, orgId, 'enc-collection', revision, revision);
+
+  const personal = await f.route('/api/ciphers', 'POST', { name: await encrypt('Personal fine'), type: 1 });
+  assert.equal(personal.status, 200);
 });

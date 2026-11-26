@@ -100,6 +100,10 @@ class MockDb {
         revision_date: NOW,
       } as T;
     }
+    // Personal-vault restriction lookup: the fixture member is unrestricted.
+    if (sql.includes('FROM organization_users WHERE user_id = ? AND status IN (?, ?)')) {
+      return null;
+    }
     if (sql.includes('FROM devices WHERE user_id = ? AND push_token')) {
       return null;
     }

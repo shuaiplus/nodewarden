@@ -23,13 +23,14 @@ function mapOrganizationUserRow(row: any): OrganizationUser {
     status: Number(row.status) as OrganizationUserStatus,
     type: Number(row.type) as OrganizationUserType,
     accessAll: !!row.access_all,
+    restrictPersonalItems: !!row.restrict_personal,
     creationDate: row.creation_date,
     revisionDate: row.revision_date,
   };
 }
 
 const ORGANIZATION_USER_COLUMNS =
-  'id, organization_id, user_id, email, key, status, type, access_all, creation_date, revision_date';
+  'id, organization_id, user_id, email, key, status, type, access_all, restrict_personal, creation_date, revision_date';
 
 export async function getOrganization(db: D1Database, id: string): Promise<Organization | null> {
   const row = await db
@@ -187,10 +188,10 @@ export async function listOrganizationUsers(db: D1Database, organizationId: stri
 export async function saveOrganizationUser(db: D1Database, organizationUser: OrganizationUser): Promise<void> {
   await db
     .prepare(
-      'INSERT INTO organization_users(id, organization_id, user_id, email, key, status, type, access_all, creation_date, revision_date) ' +
-      'VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ' +
+      'INSERT INTO organization_users(id, organization_id, user_id, email, key, status, type, access_all, restrict_personal, creation_date, revision_date) ' +
+      'VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ' +
       'ON CONFLICT(id) DO UPDATE SET ' +
-      'user_id=excluded.user_id, email=excluded.email, key=excluded.key, status=excluded.status, type=excluded.type, access_all=excluded.access_all, revision_date=excluded.revision_date'
+      'user_id=excluded.user_id, email=excluded.email, key=excluded.key, status=excluded.status, type=excluded.type, access_all=excluded.access_all, restrict_personal=excluded.restrict_personal, revision_date=excluded.revision_date'
     )
     .bind(
       organizationUser.id,
@@ -201,6 +202,7 @@ export async function saveOrganizationUser(db: D1Database, organizationUser: Org
       Number(organizationUser.status),
       Number(organizationUser.type),
       organizationUser.accessAll ? 1 : 0,
+      organizationUser.restrictPersonalItems ? 1 : 0,
       organizationUser.creationDate,
       organizationUser.revisionDate
     )
@@ -318,6 +320,22 @@ export async function listConfirmedOrganizationsForUser(
 // Link an organization user row to a registered account by email. Used when a
 // user registers with an email that has pending organization invitations and
 // when invitations are created for an email that is already registered.
+// Personal-vault restriction: true when the user holds any accepted-or-
+// confirmed membership whose owner set "organization items only". Accepted
+// members are covered too: an invitee flagged at invite time should not get a
+// personal-items window between registering and the owner's confirmation.
+// Enforced on personal cipher creation and personal import; org-targeted
+// writes are unaffected.
+export async function hasPersonalVaultRestriction(db: D1Database, userId: string): Promise<boolean> {
+  const row = await db
+    .prepare(
+      'SELECT 1 AS restricted FROM organization_users WHERE user_id = ? AND status IN (?, ?) AND restrict_personal = 1 LIMIT 1'
+    )
+    .bind(userId, ORG_USER_STATUS.ACCEPTED, ORG_USER_STATUS.CONFIRMED)
+    .first<{ restricted: number }>();
+  return !!row;
+}
+
 // Registration-time linking of pending organization invitations issued for
 // this email. Two things happen in one conditional statement:
 // 1. The membership is linked to the freshly created account (user_id was
@@ -402,6 +420,7 @@ export async function transitionOrganizationUserStatus(
     userId?: string | null;
     type?: number;
     accessAll?: boolean;
+    restrictPersonalItems?: boolean;
   },
   options: { guardLastOwner?: boolean } = {}
 ): Promise<boolean> {
@@ -426,6 +445,10 @@ export async function transitionOrganizationUserStatus(
   if (fields.accessAll !== undefined) {
     sets.push('access_all = ?');
     values.push(fields.accessAll ? 1 : 0);
+  }
+  if (fields.restrictPersonalItems !== undefined) {
+    sets.push('restrict_personal = ?');
+    values.push(fields.restrictPersonalItems ? 1 : 0);
   }
   if (!sets.length) return false;
   sets.push('revision_date = ?');

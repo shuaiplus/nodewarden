@@ -59,13 +59,14 @@ const SCHEMA_STATEMENTS: readonly string[] = [
 
   'CREATE TABLE IF NOT EXISTS organization_users (' +
   'id TEXT PRIMARY KEY, organization_id TEXT NOT NULL, user_id TEXT, email TEXT NOT NULL, key TEXT, ' +
-  'status INTEGER NOT NULL DEFAULT 0, type INTEGER NOT NULL DEFAULT 2, access_all INTEGER NOT NULL DEFAULT 0, ' +
+  'status INTEGER NOT NULL DEFAULT 0, type INTEGER NOT NULL DEFAULT 2, access_all INTEGER NOT NULL DEFAULT 0, restrict_personal INTEGER NOT NULL DEFAULT 0, ' +
   'creation_date TEXT NOT NULL, revision_date TEXT NOT NULL, ' +
   'FOREIGN KEY (organization_id) REFERENCES organizations(id) ON DELETE CASCADE, ' +
   'FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE)',
   'CREATE UNIQUE INDEX IF NOT EXISTS idx_organization_users_org_email ON organization_users(organization_id, email)',
   'CREATE INDEX IF NOT EXISTS idx_organization_users_user ON organization_users(user_id)',
   'CREATE INDEX IF NOT EXISTS idx_organization_users_org_status ON organization_users(organization_id, status)',
+  'ALTER TABLE organization_users ADD COLUMN restrict_personal INTEGER NOT NULL DEFAULT 0',
 
   'CREATE TABLE IF NOT EXISTS collections (' +
   'id TEXT PRIMARY KEY, organization_id TEXT NOT NULL, name TEXT NOT NULL, external_id TEXT, ' +

@@ -638,7 +638,7 @@ export async function buildBackupArchive(
     queryRows(env.DB, 'SELECT id, cipher_id, file_name, size, size_name, key FROM attachments ORDER BY cipher_id ASC, id ASC'),
     queryRows(env.DB, 'SELECT id, user_id, purpose, name, public_key, credential_id, counter, type, aa_guid, transports, encrypted_user_key, encrypted_public_key, encrypted_private_key, supports_prf, created_at, updated_at FROM webauthn_credentials ORDER BY created_at ASC'),
     queryRows(env.DB, 'SELECT id, name, private_key, public_key, billing_email, creation_date, revision_date FROM organizations ORDER BY creation_date ASC'),
-    queryRows(env.DB, 'SELECT id, organization_id, user_id, email, key, status, type, access_all, creation_date, revision_date FROM organization_users ORDER BY creation_date ASC'),
+    queryRows(env.DB, 'SELECT id, organization_id, user_id, email, key, status, type, access_all, restrict_personal, creation_date, revision_date FROM organization_users ORDER BY creation_date ASC'),
     queryRows(env.DB, 'SELECT cipher_id, user_id, folder_id, created_at, updated_at FROM cipher_user_folders ORDER BY cipher_id ASC'),
     queryRows(env.DB, 'SELECT id, organization_id, name, external_id, creation_date, revision_date FROM collections ORDER BY creation_date ASC'),
     queryRows(env.DB, 'SELECT collection_id, organization_user_id, read_only, hide_passwords FROM collection_users ORDER BY collection_id ASC'),

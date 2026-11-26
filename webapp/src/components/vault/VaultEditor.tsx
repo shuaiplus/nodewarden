@@ -28,7 +28,7 @@ interface VaultEditorProps {
   folders: Folder[];
   selectedCipher: Cipher | null;
   /** Confirmed organizations available for create/transfer. */
-  organizations?: Array<{ id: string; name: string; keyAvailable: boolean }>;
+  organizations?: Array<{ id: string; name: string; keyAvailable: boolean; restrictsPersonalItems?: boolean }>;
   /** All collections the user can see (decrypted names). */
   collections?: VaultCollection[];
   editExistingAttachments: Array<any>;
@@ -137,6 +137,12 @@ function WebsiteRow(props: WebsiteRowProps) {
 }
 
 export default function VaultEditor(props: VaultEditorProps) {
+  // A restricted member (owner limited them to organization items) never gets
+  // the personal ownership option; the server rejects personal saves anyway.
+  const personalItemsRestricted = (props.organizations || []).some(
+    (organization) => organization.restrictsPersonalItems
+  );
+
   const createTypeOptions = getCreateTypeOptions();
   const normalizedDraftCardBrand = normalizeCardBrand(props.draft.cardBrand);
   const cardBrandOptions = normalizedDraftCardBrand && !CARD_BRAND_OPTIONS.includes(normalizedDraftCardBrand as any)
@@ -403,7 +409,12 @@ export default function VaultEditor(props: VaultEditorProps) {
                   // filing targets for organization items too (per-user mapping).
                 }}
               >
+                {/* Personal ownership is hidden from restricted members — except
+                  when editing an existing personal item, so the select keeps
+                  matching the item's real owner and the save stays honest. */}
+              {(!personalItemsRestricted || (!!props.selectedCipher && !props.selectedCipher.organizationId)) && (
                 <option value="">{t('txt_org_personal')}</option>
+              )}
                 {(props.organizations || [])
                   .filter((organization) => organization.keyAvailable)
                   .map((organization) => (

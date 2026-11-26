@@ -23,6 +23,7 @@ export interface OrganizationMember {
   type: number;
   status: number;
   accessAll: boolean;
+  restrictPersonalItems?: boolean;
   twoFactorEnabled?: boolean;
   publicKey?: string | null;
   collections?: Array<{ id: string; readOnly: boolean; hidePasswords: boolean }>;
@@ -160,6 +161,7 @@ export async function inviteOrganizationMembers(
     accessAll: boolean;
     type?: number;
     collections?: CollectionAccessInput[];
+    restrictPersonalItems?: boolean;
   }
 ): Promise<InviteOrganizationUsersResult> {
   return requestJson<InviteOrganizationUsersResult>(
@@ -210,7 +212,7 @@ export async function updateOrganizationMember(
   authedFetch: AuthedFetch,
   organizationId: string,
   organizationUserId: string,
-  payload: { type?: number; accessAll?: boolean; collections?: CollectionAccessInput[] }
+  payload: { type?: number; accessAll?: boolean; collections?: CollectionAccessInput[]; restrictPersonalItems?: boolean }
 ): Promise<void> {
   await requestJson<unknown>(
     authedFetch,

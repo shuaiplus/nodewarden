@@ -173,6 +173,7 @@ export function profileOrganizationResponse(
     status: wireStatus,
     type: Number(organizationUser.type),
     enabled: true,
+    restrictPersonalItems: !!organizationUser.restrictPersonalItems,
     maxAutoscaleSeats: null,
     maxSeats: null,
     seats: null,
@@ -246,6 +247,7 @@ function organizationUserToResponse(
     type: Number(organizationUser.type),
     status: Number(organizationUser.status),
     accessAll: !!organizationUser.accessAll,
+    restrictPersonalItems: !!organizationUser.restrictPersonalItems,
     twoFactorEnabled: !!user && (!!user.totpSecret || isYubiKeyEnabled(user)),
     avatarColor: null,
     // Squatter signal: an account created after the invitation was sent may
@@ -382,6 +384,7 @@ export async function handleCreateOrganization(request: Request, env: Env, userI
     status: ORG_USER_STATUS.CONFIRMED,
     type: ORG_USER_TYPE.OWNER,
     accessAll: true,
+    restrictPersonalItems: false,
     creationDate: now,
     revisionDate: now,
   };
@@ -529,6 +532,9 @@ export async function handleInviteOrganizationUsers(request: Request, env: Env, 
 
   const type: OrganizationUserType = [0, 1, 2, 3, 4].includes(Number(body.type)) ? Number(body.type) as OrganizationUserType : ORG_USER_TYPE.USER;
   const accessAll = !!body.accessAll;
+  // Owner-set restriction: the invitee may only add items to this
+  // organization (family/parental-control use case).
+  const restrictPersonalItems = !!body.restrictPersonalItems;
   const collectionAccess = readCollectionAccessInput(body.collections) || [];
 
   // Validate all referenced collections belong to this organization.
@@ -569,6 +575,7 @@ export async function handleInviteOrganizationUsers(request: Request, env: Env, 
       status: ORG_USER_STATUS.INVITED,
       type,
       accessAll,
+      restrictPersonalItems: restrictPersonalItems,
       creationDate: now,
       revisionDate: now,
     };
@@ -851,6 +858,7 @@ export async function handleUpdateOrganizationUser(
     {
       ...(body.type !== undefined ? { type: Number(body.type) } : {}),
       ...(body.accessAll !== undefined ? { accessAll: !!body.accessAll } : {}),
+      ...(body.restrictPersonalItems !== undefined ? { restrictPersonalItems: !!body.restrictPersonalItems } : {}),
     },
     // Race-free last-owner guard: a concurrent demote of the other owner
     // cannot leave the org ownerless even when both upfront checks passed.

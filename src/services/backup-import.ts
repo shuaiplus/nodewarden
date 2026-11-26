@@ -375,7 +375,12 @@ async function importPreparedBackupRows(db: D1Database, payload: BackupPayload['
     })),
     attachments: cloneRows(payload.attachments || []),
     organizations: cloneRows(payload.organizations || []),
-    organization_users: cloneRows(payload.organization_users || []),
+    // Older archives lack the restriction column; the default matches the
+    // pre-feature behavior (unrestricted).
+    organization_users: cloneRows(payload.organization_users || []).map((row) => ({
+      ...row,
+      restrict_personal: row.restrict_personal ?? 0,
+    })),
     cipher_user_folders: cloneRows(payload.cipher_user_folders || []),
     collections: cloneRows(payload.collections || []),
     collection_users: cloneRows(payload.collection_users || []),
@@ -741,7 +746,7 @@ async function importBackupRows(db: D1Database, payload: BackupPayload['db'], us
   await runInsertBatch(
     db,
     tableName('organization_users'),
-    buildInsertStatements(db, tableName('organization_users'), ['id', 'organization_id', 'user_id', 'email', 'key', 'status', 'type', 'access_all', 'creation_date', 'revision_date'], payload.organization_users || [])
+    buildInsertStatements(db, tableName('organization_users'), ['id', 'organization_id', 'user_id', 'email', 'key', 'status', 'type', 'access_all', 'restrict_personal', 'creation_date', 'revision_date'], payload.organization_users || [])
   );
   await runInsertBatch(
     db,

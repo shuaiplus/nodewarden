@@ -71,6 +71,10 @@ class MockStatement {
     if (this.sql.includes('FROM devices WHERE user_id = ? AND push_token')) {
       return null;
     }
+    // Personal-vault restriction lookup: no org memberships in this fixture.
+    if (this.sql.includes('FROM organization_users WHERE user_id = ? AND status IN (?, ?)')) {
+      return null;
+    }
     throw new Error(`Unexpected first() query in test: ${this.sql}`);
   }
 

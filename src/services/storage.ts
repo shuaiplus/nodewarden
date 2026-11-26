@@ -76,6 +76,7 @@ import {
 } from './storage-cipher-repo';
 import {
   countConfirmedOrganizationOwners as countStoredConfirmedOrgOwners,
+  hasPersonalVaultRestriction as userHasStoredPersonalVaultRestriction,
   createOrganizationWithOwner as createStoredOrganizationWithOwner,
   deleteOrganizationForOwner as deleteStoredOrganizationForOwner,
   deleteOrganizationUser as deleteStoredOrganizationUser,
@@ -224,7 +225,7 @@ const STORAGE_SCHEMA_VERSION_KEY = 'schema.version';
 // Merged bump: upstream's user-key-id migration plus the org tables from this
 // branch. Every install (upstream or org-branch) sees a changed value and reruns
 // the idempotent ensureStorageSchema().
-const STORAGE_SCHEMA_VERSION = '2026-11-04-user-key-id-org-status';
+const STORAGE_SCHEMA_VERSION = '2026-11-26-org-personal-restriction';
 const REQUIRED_SCHEMA_TABLES = [
   'webauthn_credentials',
   'webauthn_challenges',
@@ -670,7 +671,7 @@ export class StorageService {
   async transitionOrganizationUserStatus(
     organizationUserId: string,
     expectedStatus: number,
-    fields: { status?: number; key?: string | null; userId?: string | null; type?: number; accessAll?: boolean },
+    fields: { status?: number; key?: string | null; userId?: string | null; type?: number; accessAll?: boolean; restrictPersonalItems?: boolean },
     options?: { guardLastOwner?: boolean }
   ): Promise<boolean> {
     return transitionStoredOrganizationUserStatus(this.db, organizationUserId, expectedStatus, fields, options);
@@ -696,6 +697,12 @@ export class StorageService {
 
   async listConfirmedOrganizationsForUser(userId: string): Promise<UserOrganizationMembership[]> {
     return listStoredConfirmedOrgsForUser(this.db, userId);
+  }
+
+  // True when any confirmed membership restricts the member to organization
+  // items (no personal vault creation).
+  async userHasPersonalVaultRestriction(userId: string): Promise<boolean> {
+    return userHasStoredPersonalVaultRestriction(this.db, userId);
   }
 
   async listOrganizationsForUser(userId: string): Promise<UserOrganizationMembership[]> {

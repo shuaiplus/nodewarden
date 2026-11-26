@@ -65,7 +65,7 @@ test('status migration to wire enums is race-free and one-shot', () => {
   );
   assert.ok(/await migrateOrganizationUserStatusToWire\(db\);/.test(schema), 'wired into ensureStorageSchema');
   const storage = read('src/services/storage.ts');
-  assert.ok(/org-status/.test(storage), 'schema version bumped for the data migration');
+  assert.ok(/org-personal-restriction/.test(storage), 'schema version bumped for the org migrations and the personal-item restriction');
 });
 
 test('organization roles include Bitwarden Manager and Custom', () => {
@@ -86,6 +86,48 @@ test('invite UI exposes Admin and Manager roles', () => {
   assert.ok(
     page.includes('ORG_ROLE.ADMIN') && page.includes('ORG_ROLE.MANAGER'),
     'the role select offers Admin and Manager'
+  );
+});
+
+test('personal-vault restriction is invited, editable, and enforced', () => {
+  const orgs = read('src/handlers/organizations.ts');
+  const invite = orgs.slice(orgs.indexOf('handleInviteOrganizationUsers'));
+  assert.ok(
+    invite.includes('body.restrictPersonalItems'),
+    'the invite endpoint reads restrictPersonalItems'
+  );
+  const update = orgs.slice(orgs.indexOf('handleUpdateOrganizationUser'));
+  assert.ok(
+    update.includes('body.restrictPersonalItems !== undefined ? { restrictPersonalItems: !!body.restrictPersonalItems }'),
+    'the member update endpoint persists the restriction'
+  );
+  assert.ok(
+    orgs.includes('restrictPersonalItems: !!organizationUser.restrictPersonalItems'),
+    'member and profile responses expose the flag to clients'
+  );
+
+  const ciphers = read('src/handlers/ciphers.ts');
+  const create = ciphers.slice(ciphers.indexOf('export async function handleCreateCipher'));
+  assert.ok(
+    create.includes('userHasPersonalVaultRestriction(userId)'),
+    'personal cipher creation is blocked for restricted members'
+  );
+
+  const imported = read('src/handlers/import.ts');
+  assert.ok(
+    imported.includes('userHasPersonalVaultRestriction(userId)'),
+    'personal import is blocked for restricted members'
+  );
+
+  const page = read('webapp/src/components/OrganizationsPage.tsx');
+  assert.ok(
+    page.includes('inviteRestrictPersonal') && page.includes('permissionsRestrictPersonal'),
+    'invite dialog and permissions editor expose the restriction toggle'
+  );
+  const editor = read('webapp/src/components/vault/VaultEditor.tsx');
+  assert.ok(
+    editor.includes('!personalItemsRestricted ||'),
+    'the item editor hides personal ownership for restricted members (except when editing an existing personal item)'
   );
 });
 
@@ -309,7 +351,7 @@ test('backup includes all five org tables', () => {
 test('schema version is pinned for the org feature', () => {
   const storage = read('src/services/storage.ts');
   assert.ok(
-    storage.includes("const STORAGE_SCHEMA_VERSION = '2026-11-04-user-key-id-org-status';"),
+    storage.includes("const STORAGE_SCHEMA_VERSION = '2026-11-26-org-personal-restriction';"),
     'schema version matches the shipped migrations'
   );
 });

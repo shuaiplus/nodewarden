@@ -228,6 +228,20 @@ export async function handleCiphersImport(request: Request, env: Env, userId: st
     organizationMemberships.set(organizationId, { accessAll: membership.accessAll, editableCollectionIds, validCollectionIds });
   }
 
+  // Membership restriction (family/parental control): a member flagged
+  // "organization items only" cannot import into the personal vault. The
+  // whole import is rejected — a partial import would silently drop the
+  // personal rows, and a password manager must fail loudly, not partially.
+  // Personal FOLDERS are deliberately still imported when no personal cipher
+  // blocks the file: they are the per-user filing targets for organization
+  // items, so a restricted member needs them.
+  const personalCipherCount = ciphers.filter(
+    (c) => !normalizeOptionalId((c as Record<string, unknown> as any)?.organizationId)
+  ).length;
+  if (personalCipherCount > 0 && (await storage.userHasPersonalVaultRestriction(userId))) {
+    return errorResponse('This account can only add items to an organization; personal imports are not allowed.', 403);
+  }
+
   // Create ciphers
   const cipherRows: Cipher[] = [];
   const cipherCollectionRows: Array<{ cipherId: string; collectionId: string }> = [];

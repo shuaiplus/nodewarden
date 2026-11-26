@@ -303,6 +303,12 @@ export interface OrganizationUser {
   status: OrganizationUserStatus;
   type: OrganizationUserType;
   accessAll: boolean;
+  /**
+   * Owner-set restriction: the member cannot create personal vault items —
+   * new items must go to an organization (family/parental-control use case).
+   * Enforced on personal cipher creation and personal import.
+   */
+  restrictPersonalItems: boolean;
   creationDate: string;
   revisionDate: string;
 }
