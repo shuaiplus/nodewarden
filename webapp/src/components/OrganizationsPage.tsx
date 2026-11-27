@@ -153,6 +153,8 @@ export default function OrganizationsPage(props: OrganizationsPageProps) {
     [organizations, selectedOrgId]
   );
   const selectedIsOwner = !!selectedOrganization && Number(selectedOrganization.type) === TYPE_OWNER;
+  // Instance-admin role gates organization creation (members are invite-only).
+  const isInstanceAdmin = String(props.profile?.role || '').toLowerCase() === 'admin';
 
   const notify = props.onNotify;
   const authedFetch = props.authedFetch;
@@ -756,20 +758,26 @@ export default function OrganizationsPage(props: OrganizationsPageProps) {
         <div className="section-head">
           <h3>{t('txt_organizations_title')}</h3>
         </div>
-        <div className="org-create-row">
-          <input
-            type="text"
-            className="input"
-            placeholder={t('txt_organizations_name_placeholder')}
-            value={createName}
-            onInput={(event) => setCreateName((event.target as HTMLInputElement).value)}
-          />
-          <button type="button" className="btn btn-primary" disabled={creating} onClick={() => void handleCreateOrganization()}>
-            <Plus size={14} className="btn-icon" />
-            {creating ? t('txt_creating') : t('txt_organizations_create')}
-          </button>
-        </div>
-        <p className="muted small-note">{t('txt_organizations_create_note')}</p>
+        {/* Organization creation is instance-admin only; members join by
+            invitation (the server rejects member creation regardless). */}
+        {isInstanceAdmin && (
+          <>
+            <div className="org-create-row">
+              <input
+                type="text"
+                className="input"
+                placeholder={t('txt_organizations_name_placeholder')}
+                value={createName}
+                onInput={(event) => setCreateName((event.target as HTMLInputElement).value)}
+              />
+              <button type="button" className="btn btn-primary" disabled={creating} onClick={() => void handleCreateOrganization()}>
+                <Plus size={14} className="btn-icon" />
+                {creating ? t('txt_creating') : t('txt_organizations_create')}
+              </button>
+            </div>
+            <p className="muted small-note">{t('txt_organizations_create_note')}</p>
+          </>
+        )}
 
         {loading ? (
           <p className="muted">{t('txt_loading')}</p>

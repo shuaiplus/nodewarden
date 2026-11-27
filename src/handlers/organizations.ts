@@ -363,6 +363,12 @@ export async function handleCreateOrganization(request: Request, env: Env, userI
 
   const user = await storage.getUserById(userId);
   if (!user) return errorResponse('User not found', 404);
+  // Organization creation is an instance-admin capability: members join orgs
+  // by invitation only, so a member can never spin up an org (and become its
+  // owner) on their own.
+  if (String(user.role || '').toLowerCase() !== 'admin') {
+    return errorResponse('Only instance administrators can create organizations', 403);
+  }
 
   const now = new Date().toISOString();
   const organization: Organization = {

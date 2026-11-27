@@ -89,6 +89,21 @@ test('invite UI exposes Admin and Manager roles', () => {
   );
 });
 
+test('only instance admins can create organizations', () => {
+  const orgs = read('src/handlers/organizations.ts');
+  const create = orgs.slice(orgs.indexOf('export async function handleCreateOrganization'));
+  assert.ok(
+    create.includes("String(user.role || '').toLowerCase() !== 'admin'") &&
+    create.includes('Only instance administrators can create organizations'),
+    'the create endpoint rejects non-admin accounts'
+  );
+  const page = read('webapp/src/components/OrganizationsPage.tsx');
+  assert.ok(
+    page.includes('isInstanceAdmin && (') && page.includes("toLowerCase() === 'admin'"),
+    'the webapp hides the create form from members'
+  );
+});
+
 test('personal-vault restriction is invited, editable, and enforced', () => {
   const orgs = read('src/handlers/organizations.ts');
   const invite = orgs.slice(orgs.indexOf('handleInviteOrganizationUsers'));
