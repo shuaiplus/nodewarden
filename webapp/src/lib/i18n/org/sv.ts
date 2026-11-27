@@ -33,6 +33,8 @@ const orgSv: Record<string, string> = {
   "txt_organizations_invite_access_all": "Inbjudna kan komma åt alla samlingar",
   "txt_organizations_restrict_personal": "Medlemmen kan bara lägga till objekt i denna organisation",
   "txt_organizations_restricted_badge": "Endast org",
+  "txt_organizations_your_collections": "Dina samlingar",
+  "txt_organizations_member_hint": "Organisationens objekt visas i ditt valv under Samlingar. En ägare hanterar medlemmar och samlingar för den här organisationen.",
   "txt_organizations_restrict_personal_hint": "Medlemmen kan inte skapa personliga valvobjekt; varje nytt objekt måste sparas i denna organisation. Befintliga personliga objekt lämnas orörda.",
   "txt_organizations_invite_sent": "{count} inbjudan/er skapade.",
   "txt_organizations_invite_codes_note": "{count} inbjudna är inte registrerade än — registreringskoder har skapats; dela dem från adminpanelen.",

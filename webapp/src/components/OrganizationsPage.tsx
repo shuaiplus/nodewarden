@@ -42,7 +42,7 @@ import { updateCipherCollections } from '@/lib/api/vault';
 import type { Cipher } from '@/lib/types';
 import type { OrgKeyMap } from '@/lib/vault-decrypt';
 import type { AuthedFetch } from '@/lib/api/shared';
-import type { Profile, SessionState } from '@/lib/types';
+import type { Profile, SessionState, VaultCollection } from '@/lib/types';
 import { t } from '@/lib/i18n';
 
 interface OrganizationsPageProps {
@@ -52,6 +52,8 @@ interface OrganizationsPageProps {
   orgKeys: OrgKeyMap | null;
   /** Decrypted vault ciphers; used to resolve which items a collection delete would orphan. */
   ciphers: Cipher[];
+  /** Decrypted collections (sync); members read their accessible collections here. */
+  collections?: VaultCollection[];
   onNotify: (type: 'success' | 'error' | 'warning', text: string) => void;
   onRefresh: () => Promise<void>;
   onNavigate: (path: string) => void;
@@ -282,7 +284,10 @@ export default function OrganizationsPage(props: OrganizationsPageProps) {
   }, [authedFetch, orgKeys, notify]);
 
   useEffect(() => {
-    if (selectedOrgId && Number(selectedOrganization?.status) === STATUS_CONFIRMED && orgKeys?.[selectedOrgId]) {
+    // Members cannot read the owner endpoints (members/collections management);
+    // their view comes from the sync payload instead.
+    const canManage = !!selectedOrganization && Number(selectedOrganization.type) === TYPE_OWNER;
+    if (selectedOrgId && canManage && Number(selectedOrganization?.status) === STATUS_CONFIRMED && orgKeys?.[selectedOrgId]) {
       void refreshOrgDetail(selectedOrgId);
     } else {
       setMembers([]);
@@ -808,9 +813,11 @@ export default function OrganizationsPage(props: OrganizationsPageProps) {
               {orgKeys?.[selectedOrganization.id] ? '' : ` (${t('txt_organizations_key_unavailable')})`}
             </h3>
             <div className="section-head-actions">
-              <button type="button" className="btn btn-secondary small" disabled={busy === 'rename'} onClick={() => void handleRenameOrganization()}>
-                {t('txt_organizations_rename')}
-              </button>
+              {selectedIsOwner && (
+                <button type="button" className="btn btn-secondary small" disabled={busy === 'rename'} onClick={() => void handleRenameOrganization()}>
+                  {t('txt_organizations_rename')}
+                </button>
+              )}
               <button type="button" className="btn btn-secondary small" disabled={busy === 'leave'} onClick={() => void handleLeaveOrganization()}>
                 {t('txt_organizations_leave')}
               </button>
@@ -840,6 +847,34 @@ export default function OrganizationsPage(props: OrganizationsPageProps) {
 
           {!orgKeys?.[selectedOrganization.id] ? (
             <p className="muted">{t('txt_organizations_key_unavailable_note')}</p>
+          ) : !selectedIsOwner ? (
+            <div className="org-section">
+              <p className="muted small-note">
+                {t('txt_organizations_role')}: {roleLabel(Number(selectedOrganization.type))} · {statusLabel(Number(selectedOrganization.status))}
+              </p>
+              <h4>{t('txt_organizations_your_collections')}</h4>
+              {(() => {
+                const memberCollections = (props.collections || []).filter(
+                  (collection) => collection.organizationId === selectedOrganization.id
+                );
+                if (!memberCollections.length) {
+                  return <p className="muted">{t('txt_organizations_no_collections')}</p>;
+                }
+                return (
+                  <ul className="org-collections">
+                    {memberCollections.map((collection) => (
+                      <li key={collection.id} className="org-collection-row">
+                        <span>{collection.decName || collection.name || collection.id.slice(0, 8)}</span>
+                        {collection.readOnly && (
+                          <span className="org-item-badge">{t('txt_organizations_readonly_badge')}</span>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                );
+              })()}
+              <p className="small-note">{t('txt_organizations_member_hint')}</p>
+            </div>
           ) : (
             <>
               {selectedIsOwner && (

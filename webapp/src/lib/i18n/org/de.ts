@@ -33,6 +33,8 @@ const orgDe: Record<string, string> = {
   "txt_organizations_invite_access_all": "Eingeladene können auf alle Sammlungen zugreifen",
   "txt_organizations_restrict_personal": "Mitglied kann Einträge nur dieser Organisation hinzufügen",
   "txt_organizations_restricted_badge": "Nur Org",
+  "txt_organizations_your_collections": "Deine Sammlungen",
+  "txt_organizations_member_hint": "Deine Organisationseinträge erscheinen im Tresor unter Sammlungen. Ein Eigentümer verwaltet Mitglieder und Sammlungen dieser Organisation.",
   "txt_organizations_restrict_personal_hint": "Das Mitglied kann keine persönlichen Tresor-Einträge anlegen; jeder neue Eintrag muss in dieser Organisation gespeichert werden. Bestehende persönliche Einträge bleiben unverändert.",
   "txt_organizations_invite_sent": "{count} Einladung(en) erstellt.",
   "txt_organizations_invite_codes_note": "{count} Eingeladene sind noch nicht registriert – Registrierungscodes wurden erstellt; teilen Sie sie im Adminbereich.",

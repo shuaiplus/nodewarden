@@ -33,6 +33,8 @@ const orgEs: Record<string, string> = {
   "txt_organizations_invite_access_all": "Los invitados pueden acceder a todas las colecciones",
   "txt_organizations_restrict_personal": "El miembro solo puede añadir entradas a esta organización",
   "txt_organizations_restricted_badge": "Solo org",
+  "txt_organizations_your_collections": "Tus colecciones",
+  "txt_organizations_member_hint": "Las entradas de tu organización aparecen en tu bóveda dentro de Colecciones. Un propietario gestiona los miembros y las colecciones de esta organización.",
   "txt_organizations_restrict_personal_hint": "El miembro no puede crear entradas personales; cada entrada nueva debe guardarse en esta organización. Las entradas personales existentes no se modifican.",
   "txt_organizations_invite_sent": "{count} invitación(es) creadas.",
   "txt_organizations_invite_codes_note": "{count} invitado(s) aún no están registrados: se crearon códigos de registro; compártalos desde el panel de administración.",

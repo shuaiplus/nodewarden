@@ -33,6 +33,8 @@ const orgZhCN: Record<string, string> = {
   "txt_organizations_invite_access_all": "被邀请人可访问所有集合",
   "txt_organizations_restrict_personal": "成员只能向此组织添加条目",
   "txt_organizations_restricted_badge": "仅组织",
+  "txt_organizations_your_collections": "你的集合",
+  "txt_organizations_member_hint": "组织条目会显示在密码库的“集合”下。所有者负责管理此组织的成员和集合。",
   "txt_organizations_restrict_personal_hint": "成员无法创建个人密码库条目；每个新条目都必须保存到此组织。已有的个人条目保持不变。",
   "txt_organizations_invite_sent": "已创建 {count} 个邀请。",
   "txt_organizations_invite_codes_note": "{count} 位被邀请人尚未注册——已创建注册码；请在管理面板中分享。",

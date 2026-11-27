@@ -33,6 +33,8 @@ const orgIt: Record<string, string> = {
   "txt_organizations_invite_access_all": "Gli invitati possono accedere a tutte le raccolte",
   "txt_organizations_restrict_personal": "Il membro può aggiungere voci solo a questa organizzazione",
   "txt_organizations_restricted_badge": "Solo org",
+  "txt_organizations_your_collections": "Le tue raccolte",
+  "txt_organizations_member_hint": "Le voci della tua organizzazione compaiono nel caveau sotto Raccolte. Un proprietario gestisce membri e raccolte di questa organizzazione.",
   "txt_organizations_restrict_personal_hint": "Il membro non può creare voci personali; ogni nuova voce deve essere salvata in questa organizzazione. Le voci personali esistenti restano invariate.",
   "txt_organizations_invite_sent": "{count} invito/i creato/i.",
   "txt_organizations_invite_codes_note": "{count} invitato/i non sono ancora registrati: sono stati creati codici di registrazione; condividili dal pannello di amministrazione.",

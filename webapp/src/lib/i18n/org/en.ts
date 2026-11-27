@@ -33,6 +33,8 @@ const orgEn: Record<string, string> = {
   "txt_organizations_invite_access_all": "Invitee can access every collection",
   "txt_organizations_restrict_personal": "Member can only add items to this organization",
   "txt_organizations_restricted_badge": "Org only",
+  "txt_organizations_your_collections": "Your collections",
+  "txt_organizations_member_hint": "Your organization items appear in your vault under Collections. An owner manages members and collections for this organization.",
   "txt_organizations_restrict_personal_hint": "The member cannot create personal vault items; every new item must be saved to this organization. Existing personal items stay untouched.",
   "txt_organizations_invite_sent": "{count} invitation(s) created.",
   "txt_organizations_invite_codes_note": "{count} invitee(s) are not registered yet — registration codes were created; share them from the admin panel.",

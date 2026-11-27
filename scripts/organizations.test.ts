@@ -89,6 +89,24 @@ test('invite UI exposes Admin and Manager roles', () => {
   );
 });
 
+test('members get a read-only organization view, not the owner endpoints', () => {
+  const page = read('webapp/src/components/OrganizationsPage.tsx');
+  assert.ok(
+    page.includes('const canManage = !!selectedOrganization && Number(selectedOrganization.type) === TYPE_OWNER;') &&
+    page.includes('canManage && Number(selectedOrganization?.status) === STATUS_CONFIRMED'),
+    'owner-only detail fetches are skipped for members'
+  );
+  assert.ok(
+    page.includes('!selectedIsOwner ? (') && page.includes("t('txt_organizations_your_collections')"),
+    'members see their accessible collections instead of the management view'
+  );
+  const routes = read('webapp/src/components/AppMainRoutes.tsx');
+  assert.ok(
+    routes.includes('collections={props.decryptedCollections}'),
+    'the page receives decrypted collections from sync for the member view'
+  );
+});
+
 test('only instance admins can create organizations', () => {
   const orgs = read('src/handlers/organizations.ts');
   const create = orgs.slice(orgs.indexOf('export async function handleCreateOrganization'));

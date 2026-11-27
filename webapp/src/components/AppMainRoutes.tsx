@@ -269,6 +269,7 @@ export default function AppMainRoutes(props: AppMainRoutesProps) {
             authedFetch={props.authedFetch}
             orgKeys={props.orgKeys}
             ciphers={props.decryptedCiphers}
+            collections={props.decryptedCollections}
             onNotify={props.onNotify}
             onRefresh={props.onRefreshVault}
             onNavigate={props.onNavigate}

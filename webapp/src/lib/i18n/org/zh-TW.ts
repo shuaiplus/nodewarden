@@ -33,6 +33,8 @@ const orgZhTW: Record<string, string> = {
   "txt_organizations_invite_access_all": "受邀人可存取所有集合",
   "txt_organizations_restrict_personal": "成員只能向此組織新增條目",
   "txt_organizations_restricted_badge": "僅組織",
+  "txt_organizations_your_collections": "你的集合",
+  "txt_organizations_member_hint": "組織條目會顯示在密碼庫的「集合」下。擁有者負責管理此組織的成員和集合。",
   "txt_organizations_restrict_personal_hint": "成員無法建立個人密碼庫條目；每個新條目都必須儲存到此組織。既有的個人條目保持不變。",
   "txt_organizations_invite_sent": "已建立 {count} 個邀請。",
   "txt_organizations_invite_codes_note": "{count} 位受邀人尚未註冊——已建立註冊碼；請在管理面板中分享。",

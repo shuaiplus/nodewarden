@@ -33,6 +33,8 @@ const orgFr: Record<string, string> = {
   "txt_organizations_invite_access_all": "Les invités peuvent accéder à toutes les collections",
   "txt_organizations_restrict_personal": "Le membre ne peut ajouter des éléments qu'à cette organisation",
   "txt_organizations_restricted_badge": "Org seule",
+  "txt_organizations_your_collections": "Vos collections",
+  "txt_organizations_member_hint": "Les éléments de votre organisation apparaissent dans votre coffre sous Collections. Un propriétaire gère les membres et les collections de cette organisation.",
   "txt_organizations_restrict_personal_hint": "Le membre ne peut pas créer d'éléments personnels ; tout nouvel élément doit être enregistré dans cette organisation. Les éléments personnels existants restent inchangés.",
   "txt_organizations_invite_sent": "{count} invitation(s) créée(s).",
   "txt_organizations_invite_codes_note": "{count} invité(s) ne sont pas encore inscrits — des codes d’inscription ont été créés ; partagez-les depuis le panneau d’administration.",

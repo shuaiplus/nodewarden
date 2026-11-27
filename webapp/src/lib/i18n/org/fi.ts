@@ -33,6 +33,8 @@ const orgFi: Record<string, string> = {
   "txt_organizations_invite_access_all": "Kutsutut voivat käyttää kaikkia kokoelmia",
   "txt_organizations_restrict_personal": "Jäsen voi lisätä kohteita vain tähän organisaatioon",
   "txt_organizations_restricted_badge": "Vain org",
+  "txt_organizations_your_collections": "Omat kokoelmasi",
+  "txt_organizations_member_hint": "Organisaatiosi kohteet näkyvät holvissasi Kokoelmat-kohdassa. Omistaja hallinnoi tämän organisaation jäseniä ja kokoelmia.",
   "txt_organizations_restrict_personal_hint": "Jäsen ei voi luoda henkilökohtaisia holvin kohteita; jokainen uusi kohde on tallennettava tähän organisaatioon. Olemassa olevat henkilökohtaiset kohteet säilyvät ennallaan.",
   "txt_organizations_invite_sent": "{count} kutsu(a) luotiin.",
   "txt_organizations_invite_codes_note": "{count} kutsuttua ei ole vielä rekisteröitynyt — rekisteröintikoodit luotiin; jaa ne hallintapaneelista.",

@@ -33,6 +33,8 @@ const orgRu: Record<string, string> = {
   "txt_organizations_invite_access_all": "Приглашённый получит доступ ко всем коллекциям",
   "txt_organizations_restrict_personal": "Участник может добавлять записи только в эту организацию",
   "txt_organizations_restricted_badge": "Только орг.",
+  "txt_organizations_your_collections": "Ваши коллекции",
+  "txt_organizations_member_hint": "Записи организации отображаются в вашем хранилище в разделе «Коллекции». Владелец управляет участниками и коллекциями этой организации.",
   "txt_organizations_restrict_personal_hint": "Участник не может создавать личные записи хранилища; каждую новую запись нужно сохранять в этой организации. Существующие личные записи не затрагиваются.",
   "txt_organizations_invite_sent": "Создано приглашений: {count}.",
   "txt_organizations_invite_codes_note": "{count} приглашённых ещё не зарегистрированы — созданы регистрационные коды; передайте их через панель администратора.",
