@@ -33,9 +33,13 @@
   font-weight: 600;
 }
 
-.org-list-item:hover {
-  border-color: color-mix(in srgb, var(--primary) 32%, var(--line));
-  background: var(--panel);
+/* Hover styling only where a hover-capable pointer exists: on touch a
+   latched :hover would read as a stuck selected state. */
+@media (hover: hover) {
+  .org-list-item:hover {
+    border-color: color-mix(in srgb, var(--primary) 32%, var(--line));
+    background: var(--panel);
+  }
 }
 
 .org-list-item.active {
@@ -107,6 +111,23 @@
   color: var(--muted-strong);
   font-size: var(--font-sm);
   cursor: pointer;
+}
+
+/* Native checkboxes sized and tinted to match the rest of the app
+   (checkbox-inline renders 16px; other settings pages use accent-color). */
+.checkbox-row input[type='checkbox'] {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--primary);
+}
+
+/* A note under a checkbox aligns with the label text, not the box:
+   16px box + 8px gap. */
+label.checkbox-row + .small-note {
+  margin-top: 2px;
+  padding-left: 24px;
 }
 
 .small-note {
