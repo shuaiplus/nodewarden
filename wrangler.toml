@@ -2,6 +2,13 @@ name = "nodewarden"
 main = "src/index.ts"
 compatibility_date = "2024-01-01"
 
+# Optional runtime variables (set as Workers Variables/Secrets, not here):
+#   JWT_SECRET      required, 32+ random chars, store as a Secret
+#   HIDE_WEB_VAULT  "1" to 404 the server-hosted Web Vault
+#   WEBSITE_ICONS   "1" to enable the third-party favicon proxy (off by default;
+#                   enabling it sends the login hosts stored in your vault to
+#                   favicon.im and icons.bitwarden.net)
+
 [build]
 command = "npm run build"
 
