@@ -666,7 +666,9 @@ export default function useVaultSendActions(options: UseVaultSendActionsOptions)
               draftCollectionIds.length !== currentCollectionIds.length ||
               draftCollectionIds.some((id) => !currentCollectionIds.includes(id));
             if (changed) {
-              await updateCipherCollections(authedFetch, cipher.id, draftCollectionIds);
+              // The collections response is the only one carrying the new
+              // links; the PUT above still reports the pre-edit membership.
+              updated = await updateCipherCollections(authedFetch, cipher.id, draftCollectionIds);
             }
           } else if (nextOrgId) {
             // draft.folderId is replaced by the org name-match inside

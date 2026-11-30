@@ -2032,9 +2032,12 @@ export async function handleSetCipherCollections(request: Request, env: Env, use
   });
 
   cipher.collectionIds = collectionIds;
+  // The webapp patches its local cipher from this response, so it must carry
+  // everything the edit screen shows — not just the new collection links.
+  const attachments = await storage.getAttachmentsByCipher(cipher.id);
 
   return jsonResponse(
-    cipherToResponse(cipher, [], cipherResponseOptionsForRequest(request))
+    cipherToResponse(cipher, attachments, cipherResponseOptionsForRequest(request))
   );
 }
 
