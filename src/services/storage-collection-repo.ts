@@ -66,6 +66,27 @@ export async function deleteCollection(db: D1Database, id: string): Promise<void
   await db.prepare('DELETE FROM collections WHERE id = ?').bind(id).run();
 }
 
+// Re-point every cipher in `fromCollectionId` at `toCollectionId` in one
+// statement, keeping each cipher's other collection memberships. The delete
+// flow calls this before removing the source collection (whose remaining
+// links then cascade away), so a collection with hundreds of items moves in
+// two SQL statements instead of one HTTP request per cipher. Callers validate
+// both ids against the organization and the caller's permissions.
+export async function moveCollectionCiphers(
+  db: D1Database,
+  fromCollectionId: string,
+  toCollectionId: string
+): Promise<number> {
+  const result = await db
+    .prepare(
+      `INSERT OR IGNORE INTO cipher_collections(cipher_id, collection_id)
+       SELECT cipher_id, ? FROM cipher_collections WHERE collection_id = ?`
+    )
+    .bind(toCollectionId, fromCollectionId)
+    .run();
+  return result.meta.changes ?? 0;
+}
+
 // Delete a collection in a single statement that simultaneously proves the
 // collection belongs to the named organization and the caller is a confirmed
 // Owner of that organization — authorization and deletion cannot drift apart.
