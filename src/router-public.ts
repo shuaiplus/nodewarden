@@ -1,4 +1,5 @@
 import { LIMITS } from './config/limits';
+import { isWebsiteIconProxyEnabled } from './config/feature-flags';
 import {
   handleAccessSend,
   handleAccessSendFile,
@@ -48,10 +49,6 @@ export interface WebBootstrapResponse {
   registrationInviteRequired: boolean;
   webAuthnAllowedOrigins: string[];
   websiteIconsEnabled: boolean;
-}
-
-function isWebsiteIconProxyEnabled(env: Env): boolean {
-  return true;
 }
 
 function isSameOriginWriteRequest(request: Request): boolean {

@@ -2,6 +2,9 @@ name = "nodewarden"
 main = "src/index.ts"
 compatibility_date = "2024-01-01"
 
+# Optional runtime variables: JWT_SECRET (required Secret), HIDE_WEB_VAULT,
+# WEBSITE_ICONS (see wrangler.toml for details).
+
 [build]
 command = "npm run build"
 
