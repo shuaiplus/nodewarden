@@ -1465,11 +1465,14 @@ export async function buildCipherImportPayload(session: SessionState, draft: Vau
 }
 
 // PUT /api/ciphers/:id/collections — move an organization cipher between collections.
+// Returns the updated cipher: the caller must patch local state from this
+// response, not from the preceding PUT /api/ciphers/:id (which still carries
+// the old collection links).
 export async function updateCipherCollections(
   authedFetch: AuthedFetch,
   cipherId: string,
   collectionIds: string[]
-): Promise<void> {
+): Promise<Cipher> {
   const resp = await authedFetch(`/api/ciphers/${encodeURIComponent(cipherId)}/collections`, {
     method: 'PUT',
     headers: {
@@ -1479,6 +1482,7 @@ export async function updateCipherCollections(
     body: JSON.stringify({ collectionIds }),
   });
   if (!resp.ok) throw new Error(await parseErrorMessage(resp, 'Update collections failed'));
+  return (await parseJson<Cipher>(resp))!;
 }
 
 // POST /api/ciphers with an organization target. Payload must be encrypted with
