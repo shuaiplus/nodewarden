@@ -112,6 +112,7 @@ import {
   listCollectionUsersByOrganizationUser as listStoredCollectionUsersByOrganizationUser,
   listCollectionsForOrganization as listStoredCollectionsForOrganization,
   listCollectionsForUser as listStoredCollectionsForUser,
+  moveCollectionCiphers as moveStoredCollectionCiphers,
   replaceCollectionUsers as replaceStoredCollectionUsers,
   replaceOrganizationUserCollections as replaceStoredOrganizationUserCollections,
   resolveCipherAccessForUser as resolveStoredCipherAccessForUser,
@@ -725,6 +726,12 @@ export class StorageService {
 
   async saveCollection(collection: Collection): Promise<void> {
     await saveStoredCollection(this.db, collection);
+  }
+
+  // Move every cipher from one collection to another without touching the
+  // ciphers' other memberships. Returns the number of links created.
+  async moveCollectionCiphers(fromCollectionId: string, toCollectionId: string): Promise<number> {
+    return moveStoredCollectionCiphers(this.db, fromCollectionId, toCollectionId);
   }
 
   // Single-statement owner-preconditioned collection delete; returns false

@@ -296,11 +296,14 @@ export async function updateOrganizationCollection(
 export async function deleteOrganizationCollection(
   authedFetch: AuthedFetch,
   organizationId: string,
-  collectionId: string
+  collectionId: string,
+  moveToCollectionId?: string | null
 ): Promise<void> {
+  const moveTo = String(moveToCollectionId || '').trim();
+  const query = moveTo ? `?moveTo=${encodeURIComponent(moveTo)}` : '';
   await requestJson<unknown>(
     authedFetch,
-    `/api/organizations/${organizationId}/collections/${collectionId}`,
+    `/api/organizations/${organizationId}/collections/${collectionId}${query}`,
     { method: 'DELETE' }
   );
 }

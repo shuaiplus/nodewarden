@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
 
-const { deleteCollectionForOwner } = await import('../src/services/storage-collection-repo');
+const { deleteCollectionForOwner, moveCollectionCiphers } = await import('../src/services/storage-collection-repo');
 const { acceptOrganizationInvitesByEmail } = await import('../src/services/storage-org-repo');
 const {
   countConfirmedOrganizationOwners,
@@ -162,6 +162,25 @@ test('deleteCollectionForOwner is owner-gated and cascades assignments', async (
   assert.equal(count(db.raw, "SELECT COUNT(*) AS n FROM collections WHERE id = 'coll-2'"), 1, 'the other collection survives');
   assert.equal(count(db.raw, "SELECT COUNT(*) AS n FROM cipher_collections WHERE collection_id = 'coll-1'"), 0, 'cipher assignments cascade away');
   assert.equal(count(db.raw, "SELECT COUNT(*) AS n FROM ciphers WHERE id = 'cipher-1'"), 1, 'the cipher itself is not deleted');
+});
+
+test('moveCollectionCiphers re-points every cipher and ignores duplicates', async () => {
+  const db = makeDb();
+  const now = new Date().toISOString();
+  db.raw.prepare('INSERT INTO ciphers (id, organization_id, type, name, data, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .run('cipher-2', 'org-1', 1, 'enc-cipher-2', 'data', now, now);
+  db.raw.prepare('INSERT INTO cipher_collections (cipher_id, collection_id) VALUES (?, ?)').run('cipher-2', 'coll-1');
+  // cipher-1 already belongs to the target: the move must not duplicate it.
+  db.raw.prepare('INSERT INTO cipher_collections (cipher_id, collection_id) VALUES (?, ?)').run('cipher-1', 'coll-2');
+
+  const moved = await moveCollectionCiphers(db.d1, 'coll-1', 'coll-2');
+  assert.equal(moved, 1, 'only the cipher not already in the target is linked');
+  assert.equal(count(db.raw, "SELECT COUNT(*) AS n FROM cipher_collections WHERE collection_id = 'coll-2'"), 2, 'both ciphers are in the target');
+  assert.equal(count(db.raw, "SELECT COUNT(*) AS n FROM cipher_collections WHERE collection_id = 'coll-1'"), 2, 'source links remain until the collection is deleted');
+
+  assert.equal(await deleteCollectionForOwner(db.d1, 'coll-1', 'org-1', 'user-owner'), true);
+  assert.equal(count(db.raw, "SELECT COUNT(*) AS n FROM cipher_collections WHERE collection_id = 'coll-2'"), 2, 'moved links survive the delete');
+  assert.equal(count(db.raw, "SELECT COUNT(*) AS n FROM cipher_collections WHERE collection_id = 'coll-1'"), 0, 'source links cascade away');
 });
 
 test('deleteOrganizationForOwner is owner-gated and cascades members', async () => {

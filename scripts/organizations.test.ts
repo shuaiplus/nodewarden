@@ -810,8 +810,8 @@ test('collection delete offers a move destination when items are assigned', () =
     'empty collections take the direct delete path'
   );
   assert.ok(
-    page.includes('updateCipherCollections(authedFetch, cipher.id, nextIds)'),
-    'collections with items can be moved to a destination before deleting'
+    page.includes('deleteOrganizationCollection(authedFetch, selectedOrgId, collection.id, moveTargetId)'),
+    'collections with items move to the destination in one request'
   );
   assert.ok(
     page.includes('txt_organizations_delete_collection_move_to'),
@@ -820,6 +820,23 @@ test('collection delete offers a move destination when items are assigned', () =
   assert.ok(
     page.includes('ciphers.filter('),
     'affected items are resolved from the decrypted vault'
+  );
+});
+
+test('collection delete moves items server-side in one statement', () => {
+  const handler = read('src/handlers/collections.ts');
+  assert.ok(
+    /searchParams\.get\('moveTo'\)/.test(handler),
+    'the delete accepts a move target'
+  );
+  assert.ok(
+    handler.includes('moveCollectionCiphers(collectionId, moveTo)'),
+    'the move runs before the collection is deleted'
+  );
+  const repo = read('src/services/storage-collection-repo.ts');
+  assert.ok(
+    /INSERT OR IGNORE INTO cipher_collections[\s\S]{0,200}SELECT cipher_id/.test(repo),
+    'one statement re-points every cipher without duplicating links'
   );
 });
 

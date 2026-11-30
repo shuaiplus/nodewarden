@@ -207,6 +207,22 @@ export async function handleDeleteOrganizationCollection(
   const owner = await requireOrganizationOwner(storage, organizationId, userId);
   if (owner instanceof Response) return owner;
 
+  // Optional ?moveTo=<collectionId>: re-point every cipher in the deleted
+  // collection at the target first, in one statement. Without it a large
+  // collection needed one request per cipher and the UI froze while it ran.
+  const moveTo = String(new URL(request.url).searchParams.get('moveTo') || '').trim();
+  let movedCount = 0;
+  if (moveTo) {
+    if (moveTo === collectionId) {
+      return errorResponse('Cannot move a collection into itself', 400);
+    }
+    const target = await storage.getCollection(moveTo);
+    if (!target || target.organizationId !== organizationId) {
+      return errorResponse('Target collection not found', 404);
+    }
+    movedCount = await storage.moveCollectionCiphers(collectionId, moveTo);
+  }
+
   // Single-statement org-scoped, owner-preconditioned delete: a concurrent
   // demotion or an id collision cannot authorize the wrong delete.
   const deleted = await storage.deleteCollectionForOwner(collectionId, organizationId, userId);
@@ -218,6 +234,8 @@ export async function handleDeleteOrganizationCollection(
   await writeOrgAudit(storage, request, userId, 'organization.collection.delete', {
     organizationId,
     collectionId,
+    movedTo: moveTo || null,
+    movedCount,
   }, 'security');
 
   return new Response(null, { status: 204 });

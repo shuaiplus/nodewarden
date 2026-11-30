@@ -38,7 +38,6 @@ import {
   reencryptOrganizationMemberKeys,
   repairLegacyOrganizationKeysForSelf,
 } from '@/lib/org-key-repair';
-import { updateCipherCollections } from '@/lib/api/vault';
 import type { Cipher } from '@/lib/types';
 import type { OrgKeyMap } from '@/lib/vault-decrypt';
 import type { AuthedFetch } from '@/lib/api/shared';
@@ -544,17 +543,11 @@ export default function OrganizationsPage(props: OrganizationsPageProps) {
     if (!selectedOrgId) return;
     setBusy(collection.id);
     try {
-      if (moveTargetId) {
-        for (const cipher of affected) {
-          // Replace the deleted collection with the chosen destination,
-          // keeping every other collection the item already belongs to.
-          const nextIds = Array.from(
-            new Set((cipher.collectionIds || []).map((id) => (id === collection.id ? moveTargetId : id)))
-          );
-          await updateCipherCollections(authedFetch, cipher.id, nextIds);
-        }
-      }
-      await deleteOrganizationCollection(authedFetch, selectedOrgId, collection.id);
+      // One request: the server re-points every cipher in the deleted
+      // collection at the target (keeping their other memberships), then
+      // removes the collection. A per-cipher loop froze the UI on large
+      // collections.
+      await deleteOrganizationCollection(authedFetch, selectedOrgId, collection.id, moveTargetId);
       notify('success', moveTargetId
         ? t('txt_organizations_delete_collection_moved', {
             count: String(affected.length),
