@@ -1530,4 +1530,7 @@ Object.assign(sv, {
   "txt_verify_email_working": "Verifierar din e-post...",
 });
 
+
+Object.assign(sv, { "txt_email_two_factor_code": 'Verifieringskod' });
+
 export default sv;

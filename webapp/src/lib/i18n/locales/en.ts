@@ -1610,4 +1610,7 @@ Object.assign(en, {
   "txt_verify_email_working": "Verifying your email...",
 });
 
+
+Object.assign(en, { "txt_email_two_factor_code": 'Verification code' });
+
 export default en;

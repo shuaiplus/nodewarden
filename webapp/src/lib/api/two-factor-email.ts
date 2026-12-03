@@ -78,3 +78,15 @@ export async function disableTwoFactorEmail(
   });
   if (!resp.ok) throw new Error(await parseErrorMessage(resp, 'Failed to disable email two-step login'));
 }
+
+export async function sendTwoFactorEmailLoginCode(
+  email: string,
+  masterPasswordHash: string
+): Promise<void> {
+  const resp = await fetch('/api/two-factor/send-email-login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, masterPasswordHash }),
+  });
+  if (!resp.ok) throw new Error(await parseErrorMessage(resp, 'Failed to send the verification code'));
+}

@@ -1530,4 +1530,7 @@ Object.assign(fi, {
   "txt_verify_email_working": "Vahvistetaan sähköpostiasi...",
 });
 
+
+Object.assign(fi, { "txt_email_two_factor_code": 'Vahvistuskoodi' });
+
 export default fi;

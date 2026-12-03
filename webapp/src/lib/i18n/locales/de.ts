@@ -1530,4 +1530,7 @@ Object.assign(de, {
   "txt_verify_email_working": "E-Mail wird bestätigt...",
 });
 
+
+Object.assign(de, { "txt_email_two_factor_code": 'Bestätigungscode' });
+
 export default de;

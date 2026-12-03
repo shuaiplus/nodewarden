@@ -1530,4 +1530,7 @@ Object.assign(fr, {
   "txt_verify_email_working": "Vérification de votre e-mail...",
 });
 
+
+Object.assign(fr, { "txt_email_two_factor_code": 'Code de vérification' });
+
 export default fr;

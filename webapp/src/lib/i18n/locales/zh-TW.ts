@@ -1607,4 +1607,7 @@ Object.assign(zhTW, {
   "txt_verify_email_working": "正在驗證你的電子郵件...",
 });
 
+
+Object.assign(zhTW, { "txt_email_two_factor_code": '驗證碼' });
+
 export default zhTW;

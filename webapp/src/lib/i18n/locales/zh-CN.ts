@@ -1560,4 +1560,7 @@ Object.assign(zhCN, {
   "txt_verify_email_working": "正在验证你的邮箱...",
 });
 
+
+Object.assign(zhCN, { "txt_email_two_factor_code": '验证码' });
+
 export default zhCN;

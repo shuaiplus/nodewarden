@@ -35,6 +35,7 @@ import {
 import { clearAuditLogs, getAuditLogSettings, listAdminInvites, listAdminUsers, listAuditLogs, saveAuditLogSettings, type AuditLogFilters } from '@/lib/api/admin';
 import { getDomainRules, saveDomainRules } from '@/lib/api/domains';
 import { getSendById, getSends } from '@/lib/api/send';
+import { sendTwoFactorEmailLoginCode } from '@/lib/api/two-factor-email';
 import { getCipherById, getFolderById, repairCipherKeyMismatches, repairCipherUriChecksums } from '@/lib/api/vault';
 import { getCachedVaultCoreSnapshot, invalidateVaultCoreSyncSnapshot, loadVaultCoreSyncSnapshot, saveVaultCoreSyncSnapshot } from '@/lib/api/vault-sync';
 import { silentlyRepairBackupSettingsIfNeeded } from '@/lib/backup-settings-repair';
@@ -157,6 +158,7 @@ const SIGNALR_UPDATE_TYPE_AUTH_REQUEST = 15;
 const SIGNALR_UPDATE_TYPE_AUTH_REQUEST_RESPONSE = 16;
 const SIGNALR_UPDATE_TYPE_DEVICE_STATUS = 101;
 const SIGNALR_UPDATE_TYPE_BACKUP_RESTORE_PROGRESS = 102;
+const TWO_FACTOR_PROVIDER_EMAIL = 1;
 const TWO_FACTOR_PROVIDER_YUBIKEY = 3;
 const TWO_FACTOR_PROVIDER_WEBAUTHN = 7;
 
@@ -241,6 +243,8 @@ export default function App() {
   const [totpCode, setTotpCode] = useState('');
   const [rememberDevice, setRememberDevice] = useState(true);
   const [totpSubmitting, setTotpSubmitting] = useState(false);
+  const [emailTotpSending, setEmailTotpSending] = useState(false);
+  const emailTotpSendKeyRef = useRef('');
 
   const [disableTotpOpen, setDisableTotpOpen] = useState(false);
   const [disableTotpPassword, setDisableTotpPassword] = useState('');
@@ -707,6 +711,7 @@ export default function App() {
 
   function handleSelectTotpProvider(providerType: number) {
     if (totpSubmitting) return;
+    if (providerType === TWO_FACTOR_PROVIDER_EMAIL) emailTotpSendKeyRef.current = '';
     setPendingTotp((current) => {
       if (!current || current.providerType === providerType) return current;
       const canUseProvider = current.availableProviders.includes(providerType);
@@ -741,6 +746,27 @@ export default function App() {
       setTotpSubmitting(false);
     }
   }
+
+  async function handleSendEmailTotpCode(): Promise<void> {
+    if (!pendingTotp || pendingTotp.providerType !== TWO_FACTOR_PROVIDER_EMAIL) return;
+    setEmailTotpSending(true);
+    try {
+      await sendTwoFactorEmailLoginCode(pendingTotp.email, pendingTotp.passwordHash);
+      pushToast('success', t('txt_email_two_factor_code_sent'));
+    } catch (error) {
+      pushToast('error', error instanceof Error ? error.message : t('txt_email_two_factor_send_failed'));
+    } finally {
+      setEmailTotpSending(false);
+    }
+  }
+
+  useEffect(() => {
+    if (!pendingTotp || pendingTotp.providerType !== TWO_FACTOR_PROVIDER_EMAIL) return;
+    const key = `${pendingTotpMode}:${pendingTotp.email}`;
+    if (emailTotpSendKeyRef.current === key) return;
+    emailTotpSendKeyRef.current = key;
+    void handleSendEmailTotpCode();
+  }, [pendingTotp?.providerType, pendingTotp?.email, pendingTotpMode]);
 
   async function handleRecoverTwoFactorSubmit() {
     const email = recoverValues.email.trim().toLowerCase();
@@ -1039,6 +1065,8 @@ export default function App() {
         onRememberDeviceChange={() => {}}
         onConfirmTotp={() => {}}
         onSelectTotpProvider={() => {}}
+        onResendEmailTotp={() => void handleSendEmailTotpCode()}
+        emailTotpSending={emailTotpSending}
         onCancelTotp={() => {}}
         onUseRecoveryCode={() => {}}
         totpSubmitting={false}
@@ -2347,6 +2375,8 @@ export default function App() {
           onRememberDeviceChange={setRememberDevice}
           onConfirmTotp={() => void handleTotpVerify()}
           onSelectTotpProvider={handleSelectTotpProvider}
+          onResendEmailTotp={() => void handleSendEmailTotpCode()}
+          emailTotpSending={emailTotpSending}
           onCancelTotp={() => {
             if (totpSubmitting) return;
             setPendingTotp(null);
@@ -2409,6 +2439,8 @@ export default function App() {
         onRememberDeviceChange={() => {}}
         onConfirmTotp={() => {}}
         onSelectTotpProvider={() => {}}
+        onResendEmailTotp={() => void handleSendEmailTotpCode()}
+        emailTotpSending={emailTotpSending}
         onCancelTotp={() => {}}
         onUseRecoveryCode={() => {}}
         totpSubmitting={false}
