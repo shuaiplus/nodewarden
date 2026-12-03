@@ -623,6 +623,7 @@ export default function App() {
         return;
       }
       if (result.kind === 'totp') {
+        emailTotpSendKeyRef.current = '';
         setPendingTotp(result.pendingTotp);
         setPendingTotpMode('login');
         setTotpCode('');
@@ -925,6 +926,7 @@ export default function App() {
         return;
       }
       if (result.kind === 'totp') {
+        emailTotpSendKeyRef.current = '';
         setPendingTotp(result.pendingTotp);
         setPendingTotpMode('unlock');
         setTotpCode('');
@@ -2379,6 +2381,7 @@ export default function App() {
           emailTotpSending={emailTotpSending}
           onCancelTotp={() => {
             if (totpSubmitting) return;
+            emailTotpSendKeyRef.current = '';
             setPendingTotp(null);
             setPendingTotpMode(null);
             setTotpCode('');
