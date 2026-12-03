@@ -1,8 +1,8 @@
 import { formatMailbox, isValidEmailAddress } from './mime';
 import { MailError, type MailConfig, type MailMessage } from './types';
 
-const RESEND_TIMEOUT_MS = 15_000;
-const RESEND_MAX_ATTEMPTS = 3;
+const RESEND_TIMEOUT_MS = 10_000;
+const RESEND_MAX_ATTEMPTS = 2;
 
 interface ResendErrorBody {
   name?: unknown;

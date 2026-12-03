@@ -16,7 +16,7 @@ const DEFAULT_FROM_NAME = 'NodeWarden';
 const DEFAULT_RESEND_API_URL = 'https://api.resend.com';
 const DEFAULT_SMTP_TIMEOUT_SECONDS = 15;
 const MIN_SMTP_TIMEOUT_SECONDS = 5;
-const MAX_SMTP_TIMEOUT_SECONDS = 60;
+const MAX_SMTP_TIMEOUT_SECONDS = 25;
 
 export interface ResolvedMailConfig {
   config: MailConfig | null;

@@ -173,7 +173,7 @@ Optional SMTP settings:
 | `SMTP_USERNAME` | unset | Must be set together with `SMTP_PASSWORD` |
 | `SMTP_PASSWORD` | unset | Use a Worker secret |
 | `SMTP_AUTH_MECHANISM` | auto | Comma-separated `plain,login,xoauth2` |
-| `SMTP_TIMEOUT` | `15` | Seconds, 5–60 |
+| `SMTP_TIMEOUT` | `15` | Seconds, 5–25 |
 | `SMTP_HELO_NAME` | `nodewarden` | EHLO/HELO name |
 | `SMTP_DEBUG` | `0` | Logs protocol lines; credentials are redacted |
 | `SMTP_SSL` / `SMTP_EXPLICIT_TLS` | unset | Vaultwarden-compatible aliases for `SMTP_SECURITY` |
@@ -194,7 +194,7 @@ RESEND_FROM = "NodeWarden <noreply@example.com>"
 npx wrangler secret put RESEND_API_KEY
 ```
 
-`RESEND_API_KEY` is the Resend API key. Verify the `RESEND_FROM` domain in the Resend dashboard first; Resend returns `403` for unverified domains. Every send uses an idempotency key and retries `429`/`5xx` responses with backoff.
+`RESEND_API_KEY` is the Resend API key. Verify the `RESEND_FROM` domain in the Resend dashboard first; Resend returns `403` for unverified domains. Every send uses an idempotency key and retries `429`/`5xx` responses with backoff. Resend also offers an SMTP endpoint (`smtp.resend.com`, port 465 or 587, username `resend`, password = API key) if you prefer the SMTP transport.
 
 ### Email features
 
