@@ -5,9 +5,12 @@ import qrcode from 'qrcode-generator';
 import type { AccountPasskeyCredential, Profile, TwoFactorPasskeyCredential, TwoFactorPasskeySettings, YubiKeyOtpSettings } from '@/lib/types';
 import { AVAILABLE_LOCALES, getLocale, setLocale, t, type Locale } from '@/lib/i18n';
 import ConfirmDialog from '@/components/ConfirmDialog';
+import EmailTwoFactorCard from '@/components/settings/EmailTwoFactorCard';
+import type { AuthedFetch } from '@/lib/api/shared';
 
 interface SettingsPageProps {
   profile: Profile;
+  authedFetch: AuthedFetch;
   totpEnabled: boolean;
   yubikeyEnabled: boolean;
   passkey2faEnabled: boolean;
@@ -832,6 +835,8 @@ export default function SettingsPage(props: SettingsPageProps) {
                   </div>
                 </div>
               </section>
+
+              <EmailTwoFactorCard authedFetch={props.authedFetch} accountEmail={props.profile.email} onNotify={props.onNotify ?? (() => undefined)} />
             </div>
           )}
 

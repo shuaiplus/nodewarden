@@ -18,7 +18,9 @@ import {
   handleRegister,
   handleGetPasswordHint,
   handleRecoverTwoFactor,
+  handleVerifyEmailToken,
 } from './handlers/accounts';
+import { handleSendTwoFactorEmailLogin } from './handlers/two-factor-email';
 import {
   handleCreateAuthRequest,
   handleGetAuthRequestResponse,
@@ -434,6 +436,18 @@ export async function handlePublicRoute(
     return handleGetAccountPasskeyAssertionOptions(request, env);
   }
 
+  if ((path === '/api/accounts/verify-email-token' || path === '/accounts/verify-email-token') && method === 'POST') {
+    const blocked = await enforcePublicRateLimit('public-sensitive', LIMITS.rateLimit.sensitivePublicRequestsPerMinute);
+    if (blocked) return blocked;
+    return handleVerifyEmailToken(request, env);
+  }
+
+  if ((path === '/api/two-factor/send-email-login' || path === '/two-factor/send-email-login') && method === 'POST') {
+    const blocked = await enforcePublicRateLimit('public-sensitive', LIMITS.rateLimit.sensitivePublicRequestsPerMinute);
+    if (blocked) return blocked;
+    return handleSendTwoFactorEmailLogin(request, env);
+  }
+
   if ((path === '/identity/accounts/recover-2fa' || path === '/api/accounts/recover-2fa') && method === 'POST') {
     const blocked = await enforcePublicRateLimit('public-sensitive', LIMITS.rateLimit.sensitivePublicRequestsPerMinute);
     if (blocked) return blocked;
@@ -452,10 +466,6 @@ export async function handlePublicRoute(
     '/api/accounts/register/finish',
     '/accounts/register/finish',
     '/identity/accounts/register/finish',
-    '/api/accounts/verify-email-token',
-    '/accounts/verify-email-token',
-    '/api/two-factor/send-email-login',
-    '/two-factor/send-email-login',
   ]);
   if (publicMailBackedPaths.has(path) && method === 'POST') {
     const blocked = await enforcePublicRateLimit('public-sensitive', LIMITS.rateLimit.sensitivePublicRequestsPerMinute);

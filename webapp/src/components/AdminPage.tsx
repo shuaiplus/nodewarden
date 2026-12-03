@@ -4,6 +4,8 @@ import { copyTextToClipboard } from '@/lib/clipboard';
 import LoadingState from '@/components/LoadingState';
 import type { AdminInvite, AdminUser } from '@/lib/types';
 import { t } from '@/lib/i18n';
+import AdminEmailSection from '@/components/admin/AdminEmailSection';
+import type { AuthedFetch } from '@/lib/api/shared';
 
 interface AdminPageProps {
   currentUserId: string;
@@ -11,6 +13,8 @@ interface AdminPageProps {
   invites: AdminInvite[];
   loading: boolean;
   error: string;
+  authedFetch: AuthedFetch;
+  onNotify: (type: 'success' | 'error' | 'warning', text: string) => void;
   onRefresh: () => void;
   onCreateInvite: (hours: number) => Promise<void>;
   onDeleteInvalidInvites: () => Promise<void>;
@@ -223,6 +227,8 @@ export default function AdminPage(props: AdminPageProps) {
           </button>
         </div>
       </section>
+
+      <AdminEmailSection authedFetch={props.authedFetch} onNotify={props.onNotify} />
     </div>
   );
 }

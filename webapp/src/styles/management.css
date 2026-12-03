@@ -2266,3 +2266,22 @@
     padding-top: 0;
   }
 }
+
+.email-test-row {
+  @apply mt-4 flex flex-wrap items-end gap-3;
+}
+
+.email-test-row .field {
+  @apply min-w-[240px] flex-1;
+}
+
+.kv-grid {
+  @apply flex flex-col gap-1;
+}
+
+.local-warning {
+  @apply mt-2.5 flex flex-col gap-1 rounded-lg px-3 py-2 text-sm font-semibold;
+  color: #92400e;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+}

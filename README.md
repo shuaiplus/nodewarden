@@ -139,6 +139,80 @@ npm run dev:kv
 
 ---
 
+## Email delivery (SMTP or Resend)
+
+NodeWarden can send transactional email for account verification, password hints, email two-step login, new-device notices, and Send email verification. All outgoing email uses one of two transports:
+
+- **SMTP** over Cloudflare Workers TCP sockets. Use port **587 (STARTTLS)** or **465 (implicit TLS)**. Cloudflare blocks outbound TCP to port **25**, and Workers cannot connect to localhost or private network addresses, so the SMTP server must be publicly reachable.
+- **Resend** over its HTTPS API. This is the easiest option on Workers because it does not depend on outbound SMTP. The sender domain must be verified in Resend.
+
+`MAIL_TRANSPORT` is optional: when it is unset, `RESEND_API_KEY` selects Resend, otherwise `SMTP_HOST` selects SMTP.
+
+### SMTP configuration
+
+```toml
+[vars]
+APP_URL = "https://vault.example.com"
+SMTP_HOST = "smtp.example.com"
+SMTP_PORT = "587"
+SMTP_SECURITY = "starttls"   # starttls | force_tls | off
+SMTP_FROM = "noreply@example.com"
+SMTP_FROM_NAME = "NodeWarden"
+```
+
+Store `SMTP_PASSWORD` as a **secret**, not a plain variable:
+
+```bash
+npx wrangler secret put SMTP_PASSWORD
+```
+
+Optional SMTP settings:
+
+| Variable | Default | Notes |
+|---|---|---|
+| `SMTP_USERNAME` | unset | Must be set together with `SMTP_PASSWORD` |
+| `SMTP_PASSWORD` | unset | Use a Worker secret |
+| `SMTP_AUTH_MECHANISM` | auto | Comma-separated `plain,login,xoauth2` |
+| `SMTP_TIMEOUT` | `15` | Seconds, 5–60 |
+| `SMTP_HELO_NAME` | `nodewarden` | EHLO/HELO name |
+| `SMTP_DEBUG` | `0` | Logs protocol lines; credentials are redacted |
+| `SMTP_SSL` / `SMTP_EXPLICIT_TLS` | unset | Vaultwarden-compatible aliases for `SMTP_SECURITY` |
+
+`SMTP_ACCEPT_INVALID_CERTS` and `SMTP_ACCEPT_INVALID_HOSTNAMES` are accepted for compatibility but cannot be honored: Cloudflare Workers always validates TLS certificates.
+
+### Resend configuration
+
+```toml
+[vars]
+APP_URL = "https://vault.example.com"
+RESEND_FROM = "NodeWarden <noreply@example.com>"
+# RESEND_API_URL = "https://api.resend.com"
+# RESEND_REPLY_TO = "support@example.com"
+```
+
+```bash
+npx wrangler secret put RESEND_API_KEY
+```
+
+`RESEND_API_KEY` is the Resend API key. Verify the `RESEND_FROM` domain in the Resend dashboard first; Resend returns `403` for unverified domains. Every send uses an idempotency key and retries `429`/`5xx` responses with backoff.
+
+### Email features
+
+| Variable | Default | Behavior |
+|---|---|---|
+| `SIGNUPS_VERIFY` | `0` | Marks new accounts unverified, sends a verification link, and blocks login until the address is verified. Requires a configured mail transport. |
+| `EMAIL_2FA_ENABLED` | enabled when mail is configured | Allows users to enable email two-step login. |
+| `PASSWORD_HINTS_ALLOWED` | `1` | Allows password-hint requests. When mail is configured the hint is emailed; otherwise the hint is returned directly. |
+| `SHOW_PASSWORD_HINT` | `1` | Set to `0` to stop returning hints directly when mail is not configured. |
+| `EMAIL_TOKEN_SIZE` | `6` | Verification code digits, minimum 6. |
+| `EMAIL_EXPIRATION_TIME` | `600` | Code lifetime in seconds. |
+| `EMAIL_ATTEMPTS_LIMIT` | `3` | Wrong-code attempts before the code is invalidated. |
+
+Administrators can verify the configuration from **Admin → Email settings** by sending a test email. The status panel shows the active transport, sender, SMTP host/port/security, and any configuration warnings.
+
+Email links use `APP_URL` (or `DOMAIN`). If neither is set, request-scoped emails fall back to the request origin, but setting `APP_URL` is strongly recommended for links opened from a different device.
+
+---
 
 ## License
 

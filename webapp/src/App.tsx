@@ -6,6 +6,7 @@ import AppGlobalOverlays, { type AppConfirmState } from '@/components/AppGlobalO
 import AuthRequestApprovalDialog from '@/components/AuthRequestApprovalDialog';
 import AuthViews from '@/components/AuthViews';
 import NotFoundPage from '@/components/NotFoundPage';
+import VerifyEmailPage from '@/components/VerifyEmailPage';
 import PublicSendPage from '@/components/PublicSendPage';
 import RecoverTwoFactorPage from '@/components/RecoverTwoFactorPage';
 import JwtWarningPage from '@/components/JwtWarningPage';
@@ -107,7 +108,7 @@ const SETTINGS_ACCOUNT_ROUTE = '/settings/account';
 const SETTINGS_DOMAIN_RULES_ROUTE = '/settings/domain-rules';
 const DEVICE_MANAGEMENT_ROUTE = '/settings/security/device-management';
 const LEGACY_DEVICE_MANAGEMENT_ROUTE = '/security/devices';
-const AUTH_ROUTE_PATHS = ['/', '/login', '/register', '/lock', '/recover-2fa'] as const;
+const AUTH_ROUTE_PATHS = ['/', '/login', '/register', '/lock', '/recover-2fa', '/verify-email'] as const;
 const APP_ROUTE_PATHS = [
   '/',
   '/vault',
@@ -804,7 +805,9 @@ export default function App() {
       setLoginValues({ email: registerValues.email.toLowerCase(), password: '' });
       setPhase('login');
       navigate('/login');
-      pushToast('success', t('txt_registration_succeeded_please_sign_in'));
+      pushToast('success', resp.emailVerificationRequired
+        ? t('txt_registration_verification_sent')
+        : t('txt_registration_succeeded_please_sign_in'));
     } finally {
       setPendingAuthAction(null);
     }
@@ -845,6 +848,11 @@ export default function App() {
     try {
       const result = await getPasswordHint(email);
       if (loginHintRequestSeqRef.current !== requestSeq || loginEmailRef.current.trim().toLowerCase() !== email) return;
+      if (result.emailSent) {
+        pushToast('success', t('txt_password_hint_email_sent'));
+        setLoginHintState({ email, loading: false, hint: null });
+        return;
+      }
       openPasswordHintDialog(result.masterPasswordHint);
       setLoginHintState({
         email,
@@ -2021,6 +2029,7 @@ export default function App() {
   }, [phase, mobileLayout, location, navigate]);
 
   const mainRoutesProps = {
+    authedFetch,
     profile,
     profileLoading: profileQuery.isFetching && !profile,
     session,
@@ -2235,6 +2244,15 @@ export default function App() {
     return (
       <>
         <NotFoundPage />
+        {renderPassiveOverlays()}
+      </>
+    );
+  }
+
+  if (routeLocation === '/verify-email') {
+    return (
+      <>
+        <VerifyEmailPage />
         {renderPassiveOverlays()}
       </>
     );

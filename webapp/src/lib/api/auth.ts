@@ -433,7 +433,7 @@ export async function registerAccount(args: {
   masterPasswordHint?: string;
   inviteCode?: string;
   fallbackIterations: number;
-}): Promise<{ ok: true } | { ok: false; message: string }> {
+}): Promise<{ ok: true; emailVerificationRequired?: boolean } | { ok: false; message: string }> {
   try {
     const { email, name, password, masterPasswordHint, inviteCode, fallbackIterations } = args;
     const webCrypto = requireWebCrypto();
@@ -481,7 +481,8 @@ export async function registerAccount(args: {
       const json = await parseJson<TokenError>(resp);
       return { ok: false, message: translateServerError(json?.error_description || json?.error, t('txt_register_failed')) };
     }
-    return { ok: true };
+    const body = await parseJson<{ emailVerificationRequired?: boolean }>(resp);
+    return { ok: true, emailVerificationRequired: !!body?.emailVerificationRequired };
   } catch (error) {
     if (error instanceof WebCryptoUnavailableError) {
       return { ok: false, message: t('txt_web_crypto_unavailable') };
@@ -490,7 +491,7 @@ export async function registerAccount(args: {
   }
 }
 
-export async function getPasswordHint(email: string): Promise<{ masterPasswordHint: string | null }> {
+export async function getPasswordHint(email: string): Promise<{ masterPasswordHint: string | null; emailSent: boolean }> {
   const resp = await fetch('/api/accounts/password-hint', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -500,8 +501,8 @@ export async function getPasswordHint(email: string): Promise<{ masterPasswordHi
     const body = await parseJson<TokenError>(resp);
     throw new Error(translateServerError(body?.error_description || body?.error, t('txt_password_hint_load_failed')));
   }
-  const body = (await parseJson<{ masterPasswordHint?: string | null }>(resp)) || {};
-  return { masterPasswordHint: body.masterPasswordHint ?? null };
+  const body = (await parseJson<{ masterPasswordHint?: string | null; emailSent?: boolean }>(resp)) || {};
+  return { masterPasswordHint: body.masterPasswordHint ?? null, emailSent: !!body.emailSent };
 }
 
 export function createAuthedFetch(getSession: () => SessionState | null, setSession: SessionSetter) {

@@ -17,9 +17,28 @@ import {
   getUserById as findStoredUserById,
   getUserCount as countStoredUsers,
   saveUser as saveStoredUser,
+  setUserEmailVerified as setStoredUserEmailVerified,
   setUserKeyId as setStoredUserKeyId,
   upgradePasswordVerifier as upgradeStoredPasswordVerifier,
 } from './storage-user-repo';
+import {
+  clearEmailTwoFactorToken as clearStoredEmailTwoFactorToken,
+  deleteEmailTwoFactor as deleteStoredEmailTwoFactor,
+  deleteSendsOtp as deleteStoredSendsOtp,
+  deleteSendsOtpBySendId as deleteStoredSendsOtpBySendId,
+  enableEmailTwoFactor as enableStoredEmailTwoFactor,
+  getEmailTwoFactor as findStoredEmailTwoFactor,
+  getSendsOtp as findStoredSendsOtp,
+  incrementEmailTwoFactorAttempts as incrementStoredEmailTwoFactorAttempts,
+  incrementSendsOtpAttempts as incrementStoredSendsOtpAttempts,
+  pruneExpiredSendsOtp as pruneStoredSendsOtp,
+  saveEmailTwoFactor as saveStoredEmailTwoFactor,
+  saveSendsOtp as saveStoredSendsOtp,
+  setEmailTwoFactorLoginToken as setStoredEmailTwoFactorLoginToken,
+  setEmailTwoFactorPending as setStoredEmailTwoFactorPending,
+  type EmailTwoFactorRecord,
+  type SendsOtpRecord,
+} from './storage-email-repo';
 import {
   type AuditLogListOptions,
   createAuditLog as createStoredAuditLog,
@@ -167,7 +186,7 @@ const STORAGE_SCHEMA_VERSION_KEY = 'schema.version';
 // Bump this whenever src/services/storage-schema.ts or migrations/0001_init.sql
 // changes. Existing D1 installs only rerun ensureStorageSchema() when this value
 // differs from config.schema.version.
-const STORAGE_SCHEMA_VERSION = '2026-11-04-user-key-id';
+const STORAGE_SCHEMA_VERSION = '2026-12-03-email';
 const REQUIRED_SCHEMA_TABLES = ['webauthn_credentials', 'webauthn_challenges', 'auth_requests', 'totp_login_replays'] as const;
 
 // D1-backed storage.
@@ -981,5 +1000,69 @@ export class StorageService {
       StorageService.lastAttachmentTokenCleanupAt = result.cleanedUpAt;
     }
     return result.consumed;
+  }
+
+  // --- Email two-factor ---
+
+  async getEmailTwoFactor(userId: string): Promise<EmailTwoFactorRecord | null> {
+    return findStoredEmailTwoFactor(this.db, userId);
+  }
+
+  async saveEmailTwoFactor(record: EmailTwoFactorRecord): Promise<void> {
+    await saveStoredEmailTwoFactor(this.db, record);
+  }
+
+  async deleteEmailTwoFactor(userId: string): Promise<boolean> {
+    return deleteStoredEmailTwoFactor(this.db, userId);
+  }
+
+  async setEmailTwoFactorPending(userId: string, email: string, tokenHash: string, sentAt: number): Promise<void> {
+    await setStoredEmailTwoFactorPending(this.db, userId, email, tokenHash, sentAt);
+  }
+
+  async setEmailTwoFactorLoginToken(userId: string, email: string, tokenHash: string, sentAt: number): Promise<void> {
+    await setStoredEmailTwoFactorLoginToken(this.db, userId, email, tokenHash, sentAt);
+  }
+
+  async enableEmailTwoFactor(userId: string, email: string): Promise<void> {
+    await enableStoredEmailTwoFactor(this.db, userId, email);
+  }
+
+  async clearEmailTwoFactorToken(userId: string, options: { deletePending?: boolean } = {}): Promise<void> {
+    await clearStoredEmailTwoFactorToken(this.db, userId, options);
+  }
+
+  async incrementEmailTwoFactorAttempts(userId: string): Promise<number> {
+    return incrementStoredEmailTwoFactorAttempts(this.db, userId);
+  }
+
+  async setUserEmailVerified(userId: string, verifiedAt: string): Promise<boolean> {
+    return setStoredUserEmailVerified(this.db, userId, verifiedAt);
+  }
+
+  // --- Sends email OTP ---
+
+  async getSendsOtp(sendId: string, email: string): Promise<SendsOtpRecord | null> {
+    return findStoredSendsOtp(this.db, sendId, email);
+  }
+
+  async saveSendsOtp(record: SendsOtpRecord): Promise<void> {
+    await saveStoredSendsOtp(this.db, record);
+  }
+
+  async deleteSendsOtp(sendId: string, email: string): Promise<boolean> {
+    return deleteStoredSendsOtp(this.db, sendId, email);
+  }
+
+  async deleteSendsOtpBySendId(sendId: string): Promise<void> {
+    await deleteStoredSendsOtpBySendId(this.db, sendId);
+  }
+
+  async incrementSendsOtpAttempts(sendId: string, email: string): Promise<number> {
+    return incrementStoredSendsOtpAttempts(this.db, sendId, email);
+  }
+
+  async pruneExpiredSendsOtp(now?: number): Promise<void> {
+    await pruneStoredSendsOtp(this.db, now);
   }
 }
