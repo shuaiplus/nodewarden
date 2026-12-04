@@ -160,6 +160,8 @@ SMTP_FROM = "noreply@example.com"
 SMTP_FROM_NAME = "NodeWarden"
 ```
 
+> **Important:** `wrangler deploy` replaces Cloudflare dashboard **variables** with the repository configuration. Store SMTP/mail settings as **Secrets** (or add them to a `[vars]` section) so they survive future deployments. Secrets are preserved.
+
 Store `SMTP_PASSWORD` as a **secret**, not a plain variable:
 
 ```bash

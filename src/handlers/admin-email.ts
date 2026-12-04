@@ -70,6 +70,7 @@ export async function handleAdminSendEmailTest(
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Email test failed';
+    console.error('Admin email test failed:', message);
     await writeAuditEvent(storage, {
       actorUserId: actorUser.id,
       action: 'admin.email.test.failed',

@@ -63,6 +63,14 @@ class LineReader {
     this.reader = stream.getReader();
   }
 
+  releaseLock(): void {
+    try {
+      this.reader.releaseLock();
+    } catch {
+      // A pending read keeps the lock; the socket is being replaced anyway.
+    }
+  }
+
   async readLine(timeoutMs: number): Promise<string> {
     while (true) {
       const newline = this.buffer.indexOf('\n');
@@ -230,13 +238,29 @@ class SmtpSession {
     }
   }
 
-  private upgradeToTls(): void {
+  private async upgradeToTls(): Promise<void> {
     if (!this.socket.startTls) {
       throw new MailError('The SMTP socket does not support STARTTLS.', { code: 'smtp_tls_unavailable' });
     }
+
+    // The original readable/writable streams are locked by our reader/writer.
+    // Release those locks before replacing the socket; otherwise the runtime
+    // can stall waiting for the old stream locks during the TLS upgrade.
+    this.reader.releaseLock();
+    try {
+      this.writer.releaseLock();
+    } catch {
+      // Ignore a pending write; startTls() closes the old socket anyway.
+    }
+
+    this.debug('C', '<starttls upgrade>');
     this.socket = this.socket.startTls();
+    if (this.socket.opened) {
+      await withTimeout(this.socket.opened, this.config.timeoutMs, 'Timed out negotiating SMTP TLS.');
+    }
     this.reader = new LineReader(this.socket.readable);
     this.writer = this.socket.writable.getWriter();
+    this.debug('S', '<tls established>');
   }
 
   private selectAuthMechanism(): 'plain' | 'login' | 'xoauth2' {
@@ -317,7 +341,7 @@ class SmtpSession {
         );
       }
       await this.command('STARTTLS', [220]);
-      this.upgradeToTls();
+      await this.upgradeToTls();
       await this.ehlo();
     }
 
@@ -340,9 +364,9 @@ class SmtpSession {
 
   async close(): Promise<void> {
     try {
-      await this.socket.close();
+      await withTimeout(this.socket.close(), 2_000, 'Timed out closing the SMTP socket.');
     } catch {
-      // Best-effort close.
+      // Best-effort close; never keep a request alive for a broken socket.
     }
   }
 }
@@ -391,10 +415,16 @@ export async function sendSmtpMail(
     }
 
     session = new SmtpSession(socket, config.smtp);
-    await session.send(config.fromEmail, message.to, mime);
+    const overallTimeoutMs = Math.min(20_000, Math.max(5_000, config.smtp.timeoutMs));
+    await withTimeout(
+      session.send(config.fromEmail, message.to, mime),
+      overallTimeoutMs,
+      'SMTP send exceeded the overall timeout.'
+    );
   } catch (error) {
     if (error instanceof MailError) throw error;
     const detail = error instanceof Error ? error.message : String(error);
+    console.error('SMTP send failed:', detail);
     throw new MailError(`SMTP send failed: ${detail}`, { code: 'smtp_send_failed', cause: error });
   } finally {
     if (session) await session.close();

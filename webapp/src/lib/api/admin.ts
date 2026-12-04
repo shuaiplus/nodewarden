@@ -190,7 +190,7 @@ export async function sendAdminTestEmail(
 ): Promise<{ ok: boolean; error?: string; providerMessageId?: string | null }> {
   const resp = await authedFetch('/api/admin/email/test', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', 'X-NodeWarden-No-Retry': '1' },
     body: JSON.stringify({ to }),
   });
   const body = await parseJson<{ ok?: boolean; error?: string; providerMessageId?: string | null }>(resp);

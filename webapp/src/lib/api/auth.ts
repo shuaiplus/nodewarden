@@ -508,7 +508,7 @@ export async function getPasswordHint(email: string): Promise<{ masterPasswordHi
 export function createAuthedFetch(getSession: () => SessionState | null, setSession: SessionSetter) {
   return async function authedFetch(input: string, init: RequestInit = {}): Promise<Response> {
     const retryableRequest = async (headers: Headers): Promise<Response> => {
-      const maxAttempts = 3;
+      const maxAttempts = headers.get('X-NodeWarden-No-Retry') === '1' ? 1 : 3;
       let lastError: unknown;
       for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
         try {
