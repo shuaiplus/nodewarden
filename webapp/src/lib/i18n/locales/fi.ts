@@ -1533,4 +1533,11 @@ Object.assign(fi, {
 
 Object.assign(fi, { "txt_email_two_factor_code": 'Vahvistuskoodi' });
 
+
+Object.assign(fi, {
+  "txt_email_send_all": "Lähetä kaikki sähköpostityypit",
+  "txt_email_all_sent": "Kaikki {count} sähköpostityyppiä lähetetty",
+  "txt_email_all_partial": "{sent} lähetetty, {failed} epäonnistui",
+});
+
 export default fi;

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { Mail, RefreshCw, Send } from 'lucide-preact';
-import { getAdminEmailStatus, sendAdminTestEmail, type AdminEmailStatus } from '@/lib/api/admin';
+import { getAdminEmailStatus, sendAdminEmailPreviews, sendAdminTestEmail, type AdminEmailStatus } from '@/lib/api/admin';
 import type { AuthedFetch } from '@/lib/api/shared';
 import { t } from '@/lib/i18n';
 
@@ -19,6 +19,7 @@ export default function AdminEmailSection(props: AdminEmailSectionProps) {
   const [error, setError] = useState('');
   const [to, setTo] = useState('');
   const [sending, setSending] = useState(false);
+  const [sendingAll, setSendingAll] = useState(false);
 
   async function load(): Promise<void> {
     setLoading(true);
@@ -47,9 +48,26 @@ export default function AdminEmailSection(props: AdminEmailSectionProps) {
         return;
       }
       props.onNotify('success', t('txt_email_test_sent'));
-      setTo('');
     } finally {
       setSending(false);
+    }
+  }
+
+  async function sendAll(): Promise<void> {
+    const recipient = to.trim();
+    if (!recipient) return;
+    setSendingAll(true);
+    try {
+      const result = await sendAdminEmailPreviews(props.authedFetch, recipient);
+      if (result.ok) {
+        props.onNotify('success', t('txt_email_all_sent', { count: result.sent }));
+      } else {
+        props.onNotify('warning', t('txt_email_all_partial', { sent: result.sent, failed: result.failed }));
+      }
+    } catch (e) {
+      props.onNotify('error', e instanceof Error ? e.message : t('txt_email_test_failed'));
+    } finally {
+      setSendingAll(false);
     }
   }
 
@@ -107,10 +125,18 @@ export default function AdminEmailSection(props: AdminEmailSectionProps) {
             <button
               type="button"
               className="btn btn-primary"
-              disabled={sending || !to.trim() || !status?.configured}
+              disabled={sending || sendingAll || !to.trim() || !status?.configured}
               onClick={() => void sendTest()}
             >
               <Send size={14} className="btn-icon" /> {sending ? t('txt_sending') : t('txt_email_send_test')}
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              disabled={sending || sendingAll || !to.trim() || !status?.configured}
+              onClick={() => void sendAll()}
+            >
+              <Mail size={14} className="btn-icon" /> {sendingAll ? t('txt_sending') : t('txt_email_send_all')}
             </button>
           </div>
         </>

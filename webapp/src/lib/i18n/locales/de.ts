@@ -1533,4 +1533,11 @@ Object.assign(de, {
 
 Object.assign(de, { "txt_email_two_factor_code": 'Bestätigungscode' });
 
+
+Object.assign(de, {
+  "txt_email_send_all": "Alle E-Mail-Typen senden",
+  "txt_email_all_sent": "Alle {count} E-Mail-Typen gesendet",
+  "txt_email_all_partial": "{sent} gesendet, {failed} fehlgeschlagen",
+});
+
 export default de;

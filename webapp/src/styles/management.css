@@ -2272,7 +2272,11 @@
 }
 
 .email-test-row .field {
-  @apply min-w-[240px] flex-1;
+  @apply mb-0 min-w-[240px] flex-1;
+}
+
+.email-test-row .btn {
+  @apply h-12;
 }
 
 .kv-grid {

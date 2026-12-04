@@ -199,3 +199,26 @@ export async function sendAdminTestEmail(
   }
   return { ok: true, providerMessageId: body?.providerMessageId || null };
 }
+
+export interface AdminEmailPreviewsResult {
+  ok: boolean;
+  to: string;
+  sent: number;
+  failed: number;
+  total: number;
+  errors: Array<{ name: string; error: string }>;
+}
+
+export async function sendAdminEmailPreviews(
+  authedFetch: AuthedFetch,
+  to: string
+): Promise<AdminEmailPreviewsResult> {
+  const resp = await authedFetch('/api/admin/email/previews', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-NodeWarden-No-Retry': '1' },
+    body: JSON.stringify({ to }),
+  });
+  const body = await parseJson<AdminEmailPreviewsResult>(resp);
+  if (!body) throw new Error('Email preview request failed');
+  return body;
+}

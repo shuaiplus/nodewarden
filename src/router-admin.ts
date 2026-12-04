@@ -13,7 +13,7 @@ import {
   handleAdminClearAuditLogs,
 } from './handlers/admin';
 import { handleAdminBackupRoute } from './router-admin-backup';
-import { handleAdminGetEmailStatus, handleAdminSendEmailTest } from './handlers/admin-email';
+import { handleAdminGetEmailStatus, handleAdminSendEmailPreviews, handleAdminSendEmailTest } from './handlers/admin-email';
 import { errorResponse } from './utils/response';
 
 function isKnownAdminPath(path: string): boolean {
@@ -23,6 +23,7 @@ function isKnownAdminPath(path: string): boolean {
     path === '/api/admin/logs/settings' ||
     path === '/api/admin/email' ||
     path === '/api/admin/email/test' ||
+    path === '/api/admin/email/previews' ||
     path === '/api/admin/invites' ||
     path.startsWith('/api/admin/backup') ||
     /^\/api\/admin\/invites\/[^/]+$/i.test(path) ||
@@ -72,6 +73,10 @@ export async function handleAdminRoute(
 
   if (path === '/api/admin/email/test' && method === 'POST') {
     return handleAdminSendEmailTest(request, env, actorUser);
+  }
+
+  if (path === '/api/admin/email/previews' && method === 'POST') {
+    return handleAdminSendEmailPreviews(request, env, actorUser);
   }
 
   const adminBackupResponse = await handleAdminBackupRoute(request, env, actorUser, path, method);

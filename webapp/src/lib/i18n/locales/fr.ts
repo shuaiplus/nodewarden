@@ -1533,4 +1533,11 @@ Object.assign(fr, {
 
 Object.assign(fr, { "txt_email_two_factor_code": 'Code de vérification' });
 
+
+Object.assign(fr, {
+  "txt_email_send_all": "Envoyer tous les types d’e-mails",
+  "txt_email_all_sent": "Les {count} types d’e-mails ont été envoyés",
+  "txt_email_all_partial": "{sent} envoyés, {failed} échoués",
+});
+
 export default fr;

@@ -1610,4 +1610,11 @@ Object.assign(zhTW, {
 
 Object.assign(zhTW, { "txt_email_two_factor_code": '驗證碼' });
 
+
+Object.assign(zhTW, {
+  "txt_email_send_all": "傳送所有郵件類型",
+  "txt_email_all_sent": "已傳送全部 {count} 種郵件",
+  "txt_email_all_partial": "已傳送 {sent} 封，失敗 {failed} 封",
+});
+
 export default zhTW;

@@ -1533,4 +1533,11 @@ Object.assign(sv, {
 
 Object.assign(sv, { "txt_email_two_factor_code": 'Verifieringskod' });
 
+
+Object.assign(sv, {
+  "txt_email_send_all": "Skicka alla e-posttyper",
+  "txt_email_all_sent": "Alla {count} e-posttyper skickades",
+  "txt_email_all_partial": "{sent} skickade, {failed} misslyckades",
+});
+
 export default sv;

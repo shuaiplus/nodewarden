@@ -190,6 +190,28 @@ export async function sendVerifyEmailEmail(
   });
 }
 
+export async function sendRegisterVerifyEmail(
+  env: Env,
+  input: { to: string; request?: Request }
+): Promise<void> {
+  const config = resolveMailConfig(env).config;
+  if (!config) return;
+  const appUrl = requireMailAppUrl(config, env, input.request);
+  const token = await createEmailLinkToken(env, {
+    purpose: 'register-verify',
+    email: input.to,
+  });
+  const verifyUrl = buildEmailLink(env, input.request ?? null, '/register', {
+    email: input.to,
+    token,
+    fromEmail: 'true',
+  });
+  await sendTemplate(env, input.to, registerVerifyEmailTemplate({ appUrl }, verifyUrl), {
+    idempotencyKey: `nodewarden/register-verify/${input.to.toLowerCase()}/${token}`,
+    tag: 'register_verify_email',
+  });
+}
+
 export async function sendPasswordHintEmail(
   env: Env,
   input: { to: string; hint: string | null; request?: Request }

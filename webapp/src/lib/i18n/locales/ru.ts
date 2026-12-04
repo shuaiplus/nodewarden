@@ -1533,4 +1533,11 @@ Object.assign(ru, {
 
 Object.assign(ru, { "txt_email_two_factor_code": 'Код подтверждения' });
 
+
+Object.assign(ru, {
+  "txt_email_send_all": "Отправить все типы писем",
+  "txt_email_all_sent": "Отправлены все типы писем ({count})",
+  "txt_email_all_partial": "Отправлено: {sent}, ошибок: {failed}",
+});
+
 export default ru;
