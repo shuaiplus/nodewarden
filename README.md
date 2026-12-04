@@ -196,6 +196,37 @@ npx wrangler secret put RESEND_API_KEY
 
 `RESEND_API_KEY` is the Resend API key. Verify the `RESEND_FROM` domain in the Resend dashboard first; Resend returns `403` for unverified domains. Every send uses an idempotency key and retries `429`/`5xx` responses with backoff. Resend also offers an SMTP endpoint (`smtp.resend.com`, port 465 or 587, username `resend`, password = API key) if you prefer the SMTP transport.
 
+> **No domain?** Resend's free plan still requires a verified domain to deliver to arbitrary recipients. `onboarding@resend.dev` can only deliver to the Resend account owner's address. If you do not own a domain, use SMTP with a provider that verifies a single sender email address, or a Gmail app password.
+
+### Free SMTP options without a domain
+
+These providers let you verify a single sender address (for example, your own Gmail/DuckDuckGo address) instead of owning a domain:
+
+| Provider | Host / port | Username | Password |
+|---|---|---|---|
+| **Brevo** | `smtp-relay.brevo.com` / `587` (`starttls`) | Brevo account email | SMTP key from Brevo |
+| **Mailjet** | `in-v3.mailjet.com` / `587` (`starttls`) | Mailjet API key | Mailjet secret key |
+| **SMTP2GO** | `mail.smtp2go.com` / `587` (`starttls`) | SMTP2GO username | SMTP2GO password |
+| **Gmail** | `smtp.gmail.com` / `465` (`force_tls`) | full Gmail address | Google App Password |
+
+Example with Brevo (free tier, sender verification, no domain required):
+
+```toml
+[vars]
+SMTP_HOST = "smtp-relay.brevo.com"
+SMTP_PORT = "587"
+SMTP_SECURITY = "starttls"
+SMTP_FROM = "you@example.com"   # must be the verified sender in Brevo
+SMTP_FROM_NAME = "NodeWarden"
+SMTP_USERNAME = "you@example.com"
+```
+
+```bash
+npx wrangler secret put SMTP_PASSWORD   # paste the Brevo SMTP key
+```
+
+For Gmail, enable 2-Step Verification, create an **App Password**, and use that as `SMTP_PASSWORD`. Gmail only allows sending from the Gmail address itself (or a verified Gmail alias).
+
 ### Email features
 
 | Variable | Default | Behavior |
