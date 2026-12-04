@@ -109,12 +109,12 @@ function resolveFrom(env: Env, transport: MailTransportKind): { email: string; n
   const rawFrom = transport === 'resend'
     ? envString(env.RESEND_FROM || env.MAIL_FROM || env.SMTP_FROM)
     : envString(env.SMTP_FROM || env.MAIL_FROM);
-  const rawName = envString(env.MAIL_FROM_NAME || env.RESEND_FROM_NAME || env.SMTP_FROM_NAME) || DEFAULT_FROM_NAME;
+  const explicitName = envString(env.MAIL_FROM_NAME || env.RESEND_FROM_NAME || env.SMTP_FROM_NAME);
 
   if (!rawFrom) {
     return {
       email: '',
-      name: rawName,
+      name: explicitName || DEFAULT_FROM_NAME,
       error: transport === 'resend'
         ? 'RESEND_FROM (or MAIL_FROM / SMTP_FROM) must be set to send email with Resend.'
         : 'SMTP_FROM (or MAIL_FROM) must be set to send email over SMTP.',
@@ -123,12 +123,12 @@ function resolveFrom(env: Env, transport: MailTransportKind): { email: string; n
 
   const parsed = parseMailbox(rawFrom);
   if (!parsed) {
-    return { email: '', name: rawName, error: `Configured sender "${rawFrom}" is not a valid email address.` };
+    return { email: '', name: explicitName || DEFAULT_FROM_NAME, error: `Configured sender "${rawFrom}" is not a valid email address.` };
   }
 
   return {
     email: parsed.email,
-    name: rawName || parsed.name || DEFAULT_FROM_NAME,
+    name: explicitName || parsed.name || DEFAULT_FROM_NAME,
     error: null,
   };
 }

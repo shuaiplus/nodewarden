@@ -192,8 +192,17 @@ export async function handleAdminSendEmailPreviews(
   const errors: Array<{ name: string; error: string }> = [];
   let sent = 0;
   const concurrency = 3;
+  // Keep the admin request below the platform request limit (30s) even when
+  // the SMTP server is slow or unreachable.
+  const deadline = Date.now() + 22_000;
   for (let index = 0; index < jobs.length; index += concurrency) {
     const batch = jobs.slice(index, index + concurrency);
+    if (Date.now() > deadline) {
+      for (const job of batch) {
+        errors.push({ name: job.name, error: 'Preview deadline reached before this email was sent.' });
+      }
+      continue;
+    }
     const results = await Promise.allSettled(batch.map((job) => job.run()));
     for (let offset = 0; offset < results.length; offset += 1) {
       const result = results[offset];

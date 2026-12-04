@@ -58,7 +58,6 @@ export interface Env {
   EMAIL_TOKEN_SIZE?: string;
   EMAIL_EXPIRATION_TIME?: string;
   EMAIL_ATTEMPTS_LIMIT?: string;
-  EMAIL_CHANGE_ALLOWED?: string;
 
   WEBAUTHN_RP_ID?: string;
   WEBAUTHN_RP_NAME?: string;
