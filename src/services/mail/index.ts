@@ -4,6 +4,7 @@ import { getAppUrl, getEmailTokenSize, inspectMailConfig, resolveMailConfig } fr
 import { buildEmailLink, createEmailLinkToken } from './links';
 import { sendResendMail } from './resend';
 import { sendSmtpMail } from './smtp';
+import { deviceTypeLabel } from './device-types';
 import {
   changeEmailExistingTemplate,
   changeEmailInvitedTemplate,
@@ -88,33 +89,7 @@ function formatDateTime(date: Date = new Date()): string {
   }
 }
 
-export function deviceTypeLabel(type: number | null | undefined): string {
-  switch (Number(type)) {
-    case 0: return 'Android';
-    case 1: return 'iOS';
-    case 2: return 'Chrome Extension';
-    case 3: return 'Firefox Extension';
-    case 4: return 'Opera Extension';
-    case 5: return 'Edge Extension';
-    case 6: return 'Windows Desktop';
-    case 7: return 'macOS Desktop';
-    case 8: return 'Linux Desktop';
-    case 9: return 'Chrome';
-    case 10: return 'Firefox';
-    case 11: return 'Opera';
-    case 12: return 'Edge';
-    case 13: return 'Safari';
-    case 14: return 'Vivaldi';
-    case 15: return 'Vivaldi Extension';
-    case 16: return 'Safari Extension';
-    case 17: return 'SDK';
-    case 18: return 'Server';
-    case 19: return 'Windows CLI';
-    case 20: return 'macOS CLI';
-    case 21: return 'Linux CLI';
-    default: return 'Unknown';
-  }
-}
+export { deviceTypeLabel } from './device-types';
 
 export function clientIpFromRequest(request: Request): string {
   return String(

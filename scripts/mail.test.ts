@@ -7,6 +7,8 @@ import { createEmailLinkToken, verifyEmailLinkToken } from '../src/services/mail
 import { buildMimeMessage, dotStuffMessage, formatMailbox, isValidEmailAddress } from '../src/services/mail/mime';
 import { sendResendMail } from '../src/services/mail/resend';
 import { sendSmtpMail, type SmtpSocketLike } from '../src/services/mail/smtp';
+import { deviceTypeLabel } from '../src/services/mail/device-types';
+import { newDeviceLoggedInTemplate, welcomeTemplate } from '../src/services/mail/templates';
 import type { Env } from '../src/types';
 
 const baseEnv = (overrides: Record<string, string> = {}): Env => ({
@@ -54,6 +56,45 @@ test('MIME builder rejects header injection and invalid mailboxes', () => {
 test('dot stuffing only prefixes leading dots', () => {
   const stuffed = dotStuffMessage('Header: value\r\n\r\n.line\r\n..two\r\n');
   assert.equal(stuffed, 'Header: value\r\n\r\n..line\r\n...two\r\n');
+});
+
+test('device type labels follow the Bitwarden enum', () => {
+  assert.equal(deviceTypeLabel(2), 'Chrome Extension');
+  assert.equal(deviceTypeLabel(13), 'Internet Explorer');
+  assert.equal(deviceTypeLabel(14), 'Unknown Browser');
+  assert.equal(deviceTypeLabel(17), 'Safari');
+  assert.equal(deviceTypeLabel(18), 'Vivaldi');
+  assert.equal(deviceTypeLabel(22), 'Server');
+  assert.equal(deviceTypeLabel(23), 'Windows CLI');
+  assert.equal(deviceTypeLabel(26), 'DuckDuckGo');
+  assert.equal(deviceTypeLabel(27), 'DuckDuckGo Extension');
+  assert.equal(deviceTypeLabel(null), 'Unknown Browser');
+  assert.equal(deviceTypeLabel(undefined), 'Unknown Browser');
+  assert.equal(deviceTypeLabel(999), 'Unknown Browser');
+});
+
+test('security alerts never tell the recipient to ignore the message', () => {
+  const content = newDeviceLoggedInTemplate(
+    { appUrl: 'https://vault.example.com' },
+    {
+      ip: '203.0.113.7',
+      datetime: 'Saturday, December 5, 2026 at 6:02:47 PM UTC',
+      deviceName: 'Chrome on Linux',
+      deviceType: deviceTypeLabel(14),
+    }
+  );
+
+  assert.equal(content.subject, 'New Device Logged In From Chrome on Linux');
+  assert.match(content.html, /<strong>Device Type:<\/strong> Unknown Browser/);
+  assert.doesNotMatch(content.html, /safely ignore/i);
+  assert.doesNotMatch(content.text, /safely ignore/i);
+  assert.match(content.html, /deauthorize all devices/i);
+  assert.match(content.html, /This email was sent by NodeWarden\./);
+});
+
+test('low-risk emails keep their own ignore guidance', () => {
+  const content = welcomeTemplate({ appUrl: 'https://vault.example.com' });
+  assert.match(content.html, /you can safely ignore this email/i);
 });
 
 test('mail config auto-selects Resend and validates sender', () => {

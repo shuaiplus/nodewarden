@@ -66,7 +66,7 @@ ${preheader ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0">
 ${bodyHtml}
 </td></tr>
 <tr><td style="padding:18px 28px;border-top:1px solid #eef2f7;background:#fafbfd;color:#64748b;font-size:12px;line-height:1.6">
-<p style="margin:0 0 6px">This email was sent by ${APP_NAME}. If you did not request this action, you can safely ignore it.</p>
+<p style="margin:0 0 6px">This email was sent by ${APP_NAME}.</p>
 <p style="margin:0"><a href="${appUrl}" style="color:#64748b">${appUrl}</a> &middot; <a href="${escapeHtml(REPO_URL)}" style="color:#64748b">${APP_NAME} on GitHub</a></p>
 </td></tr>
 </table>
