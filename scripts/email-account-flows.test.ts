@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { generateEmailCode, hashEmailCode, verifyEmailCodeHash } from '../src/services/mail/codes';
 import { createEmailLinkToken, verifyEmailLinkToken } from '../src/services/mail/links';
 import { deleteUserCompletely } from '../src/services/user-deletion';
+import { handleDeleteAccountRecover, handleDeleteAccountRecoverToken } from '../src/handlers/accounts';
 import type { Env } from '../src/types';
 
 function repoFile(rel: string): string {
@@ -65,4 +66,86 @@ test('deleteUserCompletely removes refresh tokens then the user, and invalidates
   const env = { ATTACHMENTS: { delete: async () => {} } } as unknown as Env;
   await deleteUserCompletely(env, storage, { id: 'user-1', email: 'a@example.com' } as any);
   assert.deepEqual(calls, ['tokens:user-1', 'user:user-1']);
+});
+
+test('delete-account link is bound to its user', async () => {
+  const env = baseEnv();
+  const token = await createEmailLinkToken(env, { purpose: 'delete-account', userId: 'user-1', email: 'a@example.com' });
+  const claims = await verifyEmailLinkToken(env, token, 'delete-account');
+  assert.equal(claims?.sub, 'user-1');
+});
+
+function fakeDb(userRow: Record<string, unknown> | null): { db: D1Database; ran: string[] } {
+  const ran: string[] = [];
+  const db = {
+    prepare(sql: string) {
+      return {
+        bind(..._args: unknown[]) {
+          return {
+            async first() {
+              return sql.includes('FROM users WHERE id') ? userRow : null;
+            },
+            async all() {
+              return { results: [] };
+            },
+            async run() {
+              ran.push(sql);
+              return { meta: { changes: 1 } };
+            },
+          };
+        },
+      };
+    },
+  } as unknown as D1Database;
+  return { db, ran };
+}
+
+test('delete-recover always returns 200 so accounts cannot be enumerated', async () => {
+  const { db } = fakeDb(null);
+  const env = { ...baseEnv(), DB: db };
+  for (const email of ['known@example.com', 'unknown@example.com', 'not-an-email']) {
+    const res = await handleDeleteAccountRecover(
+      new Request('https://example.com/api/accounts/delete-recover', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ email }),
+      }),
+      env
+    );
+    assert.equal(res.status, 200, `email=${email}`);
+  }
+});
+
+test('delete-recover-token rejects forged/missing and deletes on a valid token', async () => {
+  const mk = (db: D1Database, token: string) =>
+    new Request('https://example.com/api/accounts/delete-recover-token', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ userId: 'user-1', token }),
+    });
+
+  // Forged token.
+  {
+    const { db } = fakeDb({ id: 'user-1', email: 'a@example.com' });
+    const env = { ...baseEnv(), DB: db };
+    assert.equal((await handleDeleteAccountRecoverToken(mk(db, 'forged'), env)).status, 400);
+  }
+
+  // Valid token but no such user: still 400, never a 500.
+  {
+    const { db } = fakeDb(null);
+    const env = { ...baseEnv(), DB: db };
+    const token = await createEmailLinkToken(env, { purpose: 'delete-account', userId: 'user-1', email: 'a@example.com' });
+    assert.equal((await handleDeleteAccountRecoverToken(mk(db, token), env)).status, 400);
+  }
+
+  // Valid token and existing user: deletes and returns 200.
+  {
+    const { db, ran } = fakeDb({ id: 'user-1', email: 'a@example.com' });
+    const env = { ...baseEnv(), DB: db };
+    const token = await createEmailLinkToken(env, { purpose: 'delete-account', userId: 'user-1', email: 'a@example.com' });
+    assert.equal((await handleDeleteAccountRecoverToken(mk(db, token), env)).status, 200);
+    assert.ok(ran.some((sql) => sql.startsWith('DELETE FROM users')), 'user row deleted');
+    assert.ok(ran.some((sql) => sql.startsWith('DELETE FROM refresh_tokens')), 'refresh tokens deleted');
+  }
 });

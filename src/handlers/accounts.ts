@@ -30,6 +30,7 @@ import {
   queueMail,
   sendChangeEmailCodeEmail,
   sendChangeEmailExistingEmail,
+  sendDeleteAccountEmail,
   sendPasswordHintEmail,
   sendRecoverTwoFactorEmail,
   sendVerifyEmailEmail,
@@ -39,6 +40,7 @@ import {
   verifyEmailLinkToken,
 } from '../services/mail';
 import { isValidEmailAddress } from '../services/mail/mime';
+import { deleteUserCompletely } from '../services/user-deletion';
 
 const TWO_FACTOR_PROVIDER_AUTHENTICATOR = 0;
 const TWO_FACTOR_PROVIDER_EMAIL = 1;
@@ -1793,6 +1795,69 @@ export async function handleChangeEmail(request: Request, env: Env, userId: stri
     targetId: user.id,
     metadata: { newEmail: user.email, ...auditRequestMetadata(request) },
   });
+
+  return new Response(null, { status: 200 });
+}
+
+// POST /api/accounts/delete-recover
+// Unauthenticated: email a signed delete link if the address has an account.
+// Always returns 200 with no body so the response cannot enumerate accounts.
+export async function handleDeleteAccountRecover(request: Request, env: Env): Promise<Response> {
+  const storage = new StorageService(env.DB);
+
+  let body: Record<string, unknown>;
+  try {
+    body = await readRequestBody(request);
+  } catch {
+    body = {};
+  }
+
+  const email = readBodyString(body, ['email', 'Email']).trim().toLowerCase();
+  if (email && isValidEmailAddress(email) && isMailConfigured(env)) {
+    const user = await storage.getUser(email);
+    if (user) {
+      // Queued, not awaited: the registered and unknown cases must take the
+      // same time.
+      queueMail(
+        sendDeleteAccountEmail(env, { to: user.email, userId: user.id, request }),
+        'delete account email'
+      );
+    }
+  }
+
+  return new Response(null, { status: 200 });
+}
+
+// POST /api/accounts/delete-recover-token
+// Consume the signed delete link and delete the account.
+export async function handleDeleteAccountRecoverToken(request: Request, env: Env): Promise<Response> {
+  const storage = new StorageService(env.DB);
+
+  let body: Record<string, unknown>;
+  try {
+    body = await readRequestBody(request);
+  } catch {
+    return errorResponse('Invalid JSON', 400);
+  }
+
+  const userId = readBodyString(body, ['userId', 'UserId']).trim();
+  const token = readBodyString(body, ['token', 'Token']).trim();
+  if (!userId || !token) {
+    return errorResponse('userId and token are required', 400);
+  }
+
+  const claims = await verifyEmailLinkToken(env, token, 'delete-account');
+  if (!claims || claims.sub !== userId) {
+    return errorResponse('Invalid or expired token.', 400);
+  }
+
+  const user = await storage.getUserById(userId);
+  if (!user) return errorResponse('Invalid or expired token.', 400);
+  if (claims.email && claims.email.toLowerCase() !== user.email.toLowerCase()) {
+    return errorResponse('Invalid or expired token.', 400);
+  }
+
+  await deleteUserCompletely(env, storage, user);
 
   return new Response(null, { status: 200 });
 }

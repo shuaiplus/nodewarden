@@ -19,6 +19,8 @@ import {
   handleGetPasswordHint,
   handleRecoverTwoFactor,
   handleVerifyEmailToken,
+  handleDeleteAccountRecover,
+  handleDeleteAccountRecoverToken,
 } from './handlers/accounts';
 import { handleSendTwoFactorEmailLogin } from './handlers/two-factor-email';
 import {
@@ -452,6 +454,18 @@ export async function handlePublicRoute(
     const blocked = await enforcePublicRateLimit('public-sensitive', LIMITS.rateLimit.sensitivePublicRequestsPerMinute);
     if (blocked) return blocked;
     return handleRecoverTwoFactor(request, env);
+  }
+
+  if ((path === '/api/accounts/delete-recover' || path === '/accounts/delete-recover') && method === 'POST') {
+    const blocked = await enforcePublicRateLimit('public-sensitive', LIMITS.rateLimit.sensitivePublicRequestsPerMinute);
+    if (blocked) return blocked;
+    return handleDeleteAccountRecover(request, env);
+  }
+
+  if ((path === '/api/accounts/delete-recover-token' || path === '/accounts/delete-recover-token') && method === 'POST') {
+    const blocked = await enforcePublicRateLimit('public-sensitive', LIMITS.rateLimit.sensitivePublicRequestsPerMinute);
+    if (blocked) return blocked;
+    return handleDeleteAccountRecoverToken(request, env);
   }
 
   const publicMailBackedPaths = new Set([
