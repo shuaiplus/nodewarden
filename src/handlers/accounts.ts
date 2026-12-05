@@ -24,14 +24,21 @@ import {
   isShowPasswordHint,
   isSignupsVerifyEnabled,
   clientIpFromRequest,
+  generateEmailCode,
+  getEmailTokenSize,
+  hashEmailCode,
   queueMail,
+  sendChangeEmailCodeEmail,
+  sendChangeEmailExistingEmail,
   sendPasswordHintEmail,
   sendRecoverTwoFactorEmail,
   sendVerifyEmailEmail,
   sendWelcomeEmail,
   sendWelcomeMustVerifyEmail,
+  verifyEmailCodeHash,
   verifyEmailLinkToken,
 } from '../services/mail';
+import { isValidEmailAddress } from '../services/mail/mime';
 
 const TWO_FACTOR_PROVIDER_AUTHENTICATOR = 0;
 const TWO_FACTOR_PROVIDER_EMAIL = 1;
@@ -39,6 +46,7 @@ const TWO_FACTOR_PROVIDER_YUBIKEY = 3;
 const TWO_FACTOR_PROVIDER_WEBAUTHN = 7;
 const TOTP_USER_VERIFICATION_TOKEN_TTL_MS = 10 * 60 * 1000;
 const TOTP_BASE32_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+const CHANGE_EMAIL_CODE_SCOPE = 'change-email';
 
 // CONTRACT:
 // users.master_password_hash is server-side login verification only. It does
@@ -1638,6 +1646,155 @@ export async function handleVerifyEmailToken(request: Request, env: Env): Promis
   });
 
   return jsonResponse({ object: 'verifyEmail', verified: true });
+}
+
+// POST /api/accounts/email-token
+// Step 1 of a change-email request: verify the master password and email a
+// one-time code to the requested new address. The address is only swapped by
+// handleChangeEmail after the code is confirmed.
+export async function handleChangeEmailToken(request: Request, env: Env, userId: string): Promise<Response> {
+  const storage = new StorageService(env.DB);
+  const user = await storage.getUserById(userId);
+  if (!user) return errorResponse('User not found', 404);
+
+  let body: Record<string, unknown>;
+  try {
+    body = await readRequestBody(request);
+  } catch {
+    return errorResponse('Invalid JSON', 400);
+  }
+
+  const masterPasswordHash = readBodyString(body, ['masterPasswordHash', 'MasterPasswordHash']).trim();
+  const newEmail = readBodyString(body, ['newEmail', 'NewEmail']).trim().toLowerCase();
+  if (!masterPasswordHash || !newEmail) {
+    return errorResponse('masterPasswordHash and newEmail are required', 400);
+  }
+  if (!isValidEmailAddress(newEmail)) {
+    return errorResponse('Invalid email address', 400);
+  }
+  if (!isMailConfigured(env)) {
+    return errorResponse('Email change is not allowed.', 400);
+  }
+
+  const auth = new AuthService(env);
+  if (!(await auth.verifyPassword(masterPasswordHash, user.masterPasswordHash, user.email))) {
+    return errorResponse('Invalid password', 400);
+  }
+
+  // Never send a change code to an address that is already registered; tell the
+  // existing holder instead and refuse.
+  if (await storage.getUser(newEmail)) {
+    queueMail(
+      sendChangeEmailExistingEmail(env, {
+        to: newEmail,
+        existingAddress: newEmail,
+        actingAddress: user.email,
+        request,
+      }),
+      'change email existing'
+    );
+    return errorResponse('Email already in use', 400);
+  }
+
+  const code = generateEmailCode(getEmailTokenSize(env));
+  const tokenHash = await hashEmailCode(env.JWT_SECRET, {
+    scope: CHANGE_EMAIL_CODE_SCOPE,
+    id: user.id,
+    code,
+  });
+  user.emailNew = newEmail;
+  user.emailNewToken = tokenHash;
+  user.updatedAt = new Date().toISOString();
+  await storage.saveUser(user);
+
+  queueMail(sendChangeEmailCodeEmail(env, { to: newEmail, code, request }), 'change email code');
+
+  await writeAuditEvent(storage, {
+    actorUserId: user.id,
+    action: 'account.email.change.request',
+    category: 'security',
+    level: 'security',
+    targetType: 'user',
+    targetId: user.id,
+    metadata: { newEmail, ...auditRequestMetadata(request) },
+  });
+
+  return new Response(null, { status: 200 });
+}
+
+// POST /api/accounts/email
+// Step 2 of a change-email request: confirm the code, swap the address and the
+// re-encrypted user key, then invalidate every existing session.
+export async function handleChangeEmail(request: Request, env: Env, userId: string): Promise<Response> {
+  const storage = new StorageService(env.DB);
+  const user = await storage.getUserById(userId);
+  if (!user) return errorResponse('User not found', 404);
+
+  let body: Record<string, unknown>;
+  try {
+    body = await readRequestBody(request);
+  } catch {
+    return errorResponse('Invalid JSON', 400);
+  }
+
+  const masterPasswordHash = readBodyString(body, ['masterPasswordHash', 'MasterPasswordHash']).trim();
+  const newEmail = readBodyString(body, ['newEmail', 'NewEmail']).trim().toLowerCase();
+  const key = readBodyString(body, ['key', 'Key']).trim();
+  const newMasterPasswordHash = readBodyString(body, ['newMasterPasswordHash', 'NewMasterPasswordHash']).trim();
+  const token = readBodyString(body, ['token', 'Token']).trim();
+  if (!masterPasswordHash || !newEmail || !key || !newMasterPasswordHash || !token) {
+    return errorResponse(
+      'masterPasswordHash, newEmail, key, newMasterPasswordHash and token are required',
+      400
+    );
+  }
+
+  const auth = new AuthService(env);
+  if (!(await auth.verifyPassword(masterPasswordHash, user.masterPasswordHash, user.email))) {
+    return errorResponse('Invalid password', 400);
+  }
+
+  if (!user.emailNew) return errorResponse('No email change pending', 400);
+  if (user.emailNew !== newEmail) return errorResponse('Email change mismatch', 400);
+  if (await storage.getUser(user.emailNew)) return errorResponse('Email already in use', 400);
+
+  // Validate the code before mutating anything.
+  const codeValid = user.emailNewToken
+    ? await verifyEmailCodeHash(
+        env.JWT_SECRET,
+        { scope: CHANGE_EMAIL_CODE_SCOPE, id: user.id, code: token },
+        user.emailNewToken
+      )
+    : false;
+  if (!codeValid) return errorResponse('Invalid token', 400);
+
+  const serverHash = await auth.hashPasswordServer(newMasterPasswordHash);
+
+  user.email = user.emailNew;
+  user.masterPasswordHash = serverHash;
+  user.key = key;
+  user.emailNew = null;
+  user.emailNewToken = null;
+  user.emailVerifiedAt = new Date().toISOString();
+  user.emailVerificationRequired = false;
+  user.securityStamp = generateUUID();
+  user.updatedAt = new Date().toISOString();
+
+  await storage.saveUser(user);
+  await storage.deleteRefreshTokensByUserId(user.id);
+  AuthService.invalidateUserCache(user.id);
+
+  await writeAuditEvent(storage, {
+    actorUserId: user.id,
+    action: 'account.email.change',
+    category: 'security',
+    level: 'security',
+    targetType: 'user',
+    targetId: user.id,
+    metadata: { newEmail: user.email, ...auditRequestMetadata(request) },
+  });
+
+  return new Response(null, { status: 200 });
 }
 
 // GET /api/accounts/revision-date

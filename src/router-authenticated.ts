@@ -27,6 +27,8 @@ import {
   handleRotateApiKey,
   handleSendVerifyEmail,
   handleVerifyEmailToken,
+  handleChangeEmailToken,
+  handleChangeEmail,
 } from './handlers/accounts';
 import {
   handleDisableTwoFactorEmail,
@@ -131,8 +133,6 @@ export async function handleAuthenticatedRoute(
   }
 
   const mailBackedAccountPaths = new Set([
-    '/api/accounts/email-token',
-    '/accounts/email-token',
     '/api/accounts/request-otp',
     '/accounts/request-otp',
     '/api/accounts/verify-otp',
@@ -140,6 +140,14 @@ export async function handleAuthenticatedRoute(
   ]);
   if (mailBackedAccountPaths.has(path) && (method === 'POST' || method === 'PUT')) {
     return unsupportedResponse('Email delivery is not supported by this server.');
+  }
+
+  if ((path === '/api/accounts/email-token' || path === '/accounts/email-token') && method === 'POST') {
+    return handleChangeEmailToken(request, env, userId);
+  }
+
+  if ((path === '/api/accounts/email' || path === '/accounts/email') && method === 'POST') {
+    return handleChangeEmail(request, env, userId);
   }
 
   if ((path === '/api/accounts/verify-email' || path === '/accounts/verify-email') && method === 'POST') {
