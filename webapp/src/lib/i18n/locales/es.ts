@@ -1544,6 +1544,8 @@ Object.assign(es, {
   "txt_recover_delete_success": "Tu cuenta ha sido eliminada.",
   "txt_recover_delete_failed": "Este enlace de eliminación no es válido o ha caducado.",
   "txt_recover_delete_missing": "El enlace de eliminación está incompleto.",
+  "txt_recover_delete_confirm": "Eliminar mi cuenta",
+  "txt_recover_delete_confirm_prompt": "Esto eliminará permanentemente tu cuenta y todos sus datos. Esta acción no se puede deshacer.",
 });
 
 export default es;

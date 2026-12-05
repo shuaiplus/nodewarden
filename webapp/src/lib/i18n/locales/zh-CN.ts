@@ -1574,6 +1574,8 @@ Object.assign(zhCN, {
   "txt_recover_delete_success": "你的账户已被删除。",
   "txt_recover_delete_failed": "此删除链接无效或已过期。",
   "txt_recover_delete_missing": "删除链接不完整。",
+  "txt_recover_delete_confirm": "删除我的账户",
+  "txt_recover_delete_confirm_prompt": "这将永久删除你的账户及其所有数据。此操作无法撤销。",
 });
 
 export default zhCN;

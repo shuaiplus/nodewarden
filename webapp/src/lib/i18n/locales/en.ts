@@ -1624,6 +1624,8 @@ Object.assign(en, {
   "txt_recover_delete_success": "Your account has been deleted.",
   "txt_recover_delete_failed": "This deletion link is invalid or has expired.",
   "txt_recover_delete_missing": "The deletion link is incomplete.",
+  "txt_recover_delete_confirm": "Delete my account",
+  "txt_recover_delete_confirm_prompt": "This will permanently delete your account and all its data. This cannot be undone.",
 });
 
 export default en;

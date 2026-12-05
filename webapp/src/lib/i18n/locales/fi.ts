@@ -1544,6 +1544,8 @@ Object.assign(fi, {
   "txt_recover_delete_success": "Tilisi on poistettu.",
   "txt_recover_delete_failed": "Tämä poistolinkki on virheellinen tai vanhentunut.",
   "txt_recover_delete_missing": "Poistolinkki on puutteellinen.",
+  "txt_recover_delete_confirm": "Poista tilini",
+  "txt_recover_delete_confirm_prompt": "Tämä poistaa tilisi ja kaikki sen tiedot pysyvästi. Toimintoa ei voi peruuttaa.",
 });
 
 export default fi;

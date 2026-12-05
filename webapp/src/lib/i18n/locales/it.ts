@@ -1544,6 +1544,8 @@ Object.assign(it, {
   "txt_recover_delete_success": "Il tuo account è stato eliminato.",
   "txt_recover_delete_failed": "Questo link di eliminazione non è valido o è scaduto.",
   "txt_recover_delete_missing": "Il link di eliminazione è incompleto.",
+  "txt_recover_delete_confirm": "Elimina il mio account",
+  "txt_recover_delete_confirm_prompt": "Questa operazione eliminerà definitivamente il tuo account e tutti i suoi dati. Non può essere annullata.",
 });
 
 export default it;

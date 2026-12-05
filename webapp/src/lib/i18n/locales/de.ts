@@ -1544,6 +1544,8 @@ Object.assign(de, {
   "txt_recover_delete_success": "Ihr Konto wurde gelöscht.",
   "txt_recover_delete_failed": "Dieser Löschlink ist ungültig oder abgelaufen.",
   "txt_recover_delete_missing": "Der Löschlink ist unvollständig.",
+  "txt_recover_delete_confirm": "Mein Konto löschen",
+  "txt_recover_delete_confirm_prompt": "Dies löscht Ihr Konto und alle zugehörigen Daten dauerhaft. Dies kann nicht rückgängig gemacht werden.",
 });
 
 export default de;

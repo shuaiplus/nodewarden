@@ -1544,6 +1544,8 @@ Object.assign(sv, {
   "txt_recover_delete_success": "Ditt konto har tagits bort.",
   "txt_recover_delete_failed": "Den här borttagningslänken är ogiltig eller har gått ut.",
   "txt_recover_delete_missing": "Borttagningslänken är ofullständig.",
+  "txt_recover_delete_confirm": "Ta bort mitt konto",
+  "txt_recover_delete_confirm_prompt": "Detta tar bort ditt konto och all dess data permanent. Detta kan inte ångras.",
 });
 
 export default sv;

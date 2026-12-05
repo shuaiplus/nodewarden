@@ -1621,6 +1621,8 @@ Object.assign(zhTW, {
   "txt_recover_delete_success": "你的帳戶已被刪除。",
   "txt_recover_delete_failed": "此刪除連結無效或已過期。",
   "txt_recover_delete_missing": "刪除連結不完整。",
+  "txt_recover_delete_confirm": "刪除我的帳戶",
+  "txt_recover_delete_confirm_prompt": "這將永久刪除你的帳戶及其所有資料。此操作無法復原。",
 });
 
 export default zhTW;

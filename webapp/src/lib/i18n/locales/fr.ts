@@ -1544,6 +1544,8 @@ Object.assign(fr, {
   "txt_recover_delete_success": "Votre compte a été supprimé.",
   "txt_recover_delete_failed": "Ce lien de suppression est invalide ou a expiré.",
   "txt_recover_delete_missing": "Le lien de suppression est incomplet.",
+  "txt_recover_delete_confirm": "Supprimer mon compte",
+  "txt_recover_delete_confirm_prompt": "Cela supprimera définitivement votre compte et toutes ses données. Cette action est irréversible.",
 });
 
 export default fr;

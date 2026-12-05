@@ -1544,6 +1544,8 @@ Object.assign(ru, {
   "txt_recover_delete_success": "Ваш аккаунт удалён.",
   "txt_recover_delete_failed": "Эта ссылка для удаления недействительна или истекла.",
   "txt_recover_delete_missing": "Ссылка для удаления неполная.",
+  "txt_recover_delete_confirm": "Удалить мой аккаунт",
+  "txt_recover_delete_confirm_prompt": "Это навсегда удалит ваш аккаунт и все его данные. Действие необратимо.",
 });
 
 export default ru;

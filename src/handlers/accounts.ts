@@ -240,7 +240,10 @@ async function readRequestBody(request: Request): Promise<Record<string, unknown
     const formData = await request.formData();
     return Object.fromEntries(formData.entries()) as Record<string, unknown>;
   }
-  return await request.json();
+  const parsed = await request.json();
+  // A valid-JSON body of `null`/array/primitive must not reach callers as a
+  // non-object: readBodyString() would dereference it and 500 the route.
+  return isRecord(parsed) ? parsed : {};
 }
 
 function masterPasswordPolicyResponse(): Record<string, unknown> {
