@@ -1,5 +1,5 @@
 const APP_NAME = 'NodeWarden';
-const REPO_URL = 'https://github.com/taxin404/nodewarden';
+const REPO_URL = 'https://github.com/shuaiplus/NodeWarden';
 
 export interface EmailContent {
   subject: string;
