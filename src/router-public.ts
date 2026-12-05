@@ -490,12 +490,9 @@ export async function handlePublicRoute(
   if (path === '/api/accounts/password-hint' && method === 'POST') {
     const blocked = await enforcePublicRateLimit('public-sensitive', LIMITS.rateLimit.sensitivePublicRequestsPerMinute);
     if (blocked) return blocked;
-    if (!isSameOriginWriteRequest(request)) {
-      return new Response(JSON.stringify({ error: 'Forbidden origin' }), {
-        status: 403,
-        headers: { 'Content-Type': 'application/json' },
-      });
-    }
+    // No same-origin gate: official Bitwarden clients (browser extension,
+    // mobile, desktop) request the hint from their own origin. Rate limiting
+    // is the guard, matching Vaultwarden.
     return handleGetPasswordHint(request, env);
   }
 
