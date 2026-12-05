@@ -1538,6 +1538,12 @@ Object.assign(de, {
   "txt_email_send_all": "Alle E-Mail-Typen senden",
   "txt_email_all_sent": "Alle {count} E-Mail-Typen gesendet",
   "txt_email_all_partial": "{sent} gesendet, {failed} fehlgeschlagen",
+  "txt_recover_delete_title": "Konto löschen",
+  "txt_recover_delete_eyebrow": "Kontolöschung",
+  "txt_recover_delete_working": "Konto wird gelöscht...",
+  "txt_recover_delete_success": "Ihr Konto wurde gelöscht.",
+  "txt_recover_delete_failed": "Dieser Löschlink ist ungültig oder abgelaufen.",
+  "txt_recover_delete_missing": "Der Löschlink ist unvollständig.",
 });
 
 export default de;

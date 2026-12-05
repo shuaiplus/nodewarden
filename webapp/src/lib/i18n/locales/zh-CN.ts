@@ -1568,6 +1568,12 @@ Object.assign(zhCN, {
   "txt_email_send_all": "发送所有邮件类型",
   "txt_email_all_sent": "已发送全部 {count} 种邮件",
   "txt_email_all_partial": "已发送 {sent} 封，失败 {failed} 封",
+  "txt_recover_delete_title": "删除你的账户",
+  "txt_recover_delete_eyebrow": "账户删除",
+  "txt_recover_delete_working": "正在删除你的账户...",
+  "txt_recover_delete_success": "你的账户已被删除。",
+  "txt_recover_delete_failed": "此删除链接无效或已过期。",
+  "txt_recover_delete_missing": "删除链接不完整。",
 });
 
 export default zhCN;

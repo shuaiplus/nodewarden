@@ -1538,6 +1538,12 @@ Object.assign(fr, {
   "txt_email_send_all": "Envoyer tous les types d’e-mails",
   "txt_email_all_sent": "Les {count} types d’e-mails ont été envoyés",
   "txt_email_all_partial": "{sent} envoyés, {failed} échoués",
+  "txt_recover_delete_title": "Supprimer votre compte",
+  "txt_recover_delete_eyebrow": "Suppression du compte",
+  "txt_recover_delete_working": "Suppression de votre compte...",
+  "txt_recover_delete_success": "Votre compte a été supprimé.",
+  "txt_recover_delete_failed": "Ce lien de suppression est invalide ou a expiré.",
+  "txt_recover_delete_missing": "Le lien de suppression est incomplet.",
 });
 
 export default fr;

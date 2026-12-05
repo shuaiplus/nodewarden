@@ -1538,6 +1538,12 @@ Object.assign(fi, {
   "txt_email_send_all": "Lähetä kaikki sähköpostityypit",
   "txt_email_all_sent": "Kaikki {count} sähköpostityyppiä lähetetty",
   "txt_email_all_partial": "{sent} lähetetty, {failed} epäonnistui",
+  "txt_recover_delete_title": "Poista tilisi",
+  "txt_recover_delete_eyebrow": "Tilin poistaminen",
+  "txt_recover_delete_working": "Poistetaan tiliäsi...",
+  "txt_recover_delete_success": "Tilisi on poistettu.",
+  "txt_recover_delete_failed": "Tämä poistolinkki on virheellinen tai vanhentunut.",
+  "txt_recover_delete_missing": "Poistolinkki on puutteellinen.",
 });
 
 export default fi;

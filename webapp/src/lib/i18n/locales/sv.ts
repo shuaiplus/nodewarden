@@ -1538,6 +1538,12 @@ Object.assign(sv, {
   "txt_email_send_all": "Skicka alla e-posttyper",
   "txt_email_all_sent": "Alla {count} e-posttyper skickades",
   "txt_email_all_partial": "{sent} skickade, {failed} misslyckades",
+  "txt_recover_delete_title": "Ta bort ditt konto",
+  "txt_recover_delete_eyebrow": "Kontoborttagning",
+  "txt_recover_delete_working": "Tar bort ditt konto...",
+  "txt_recover_delete_success": "Ditt konto har tagits bort.",
+  "txt_recover_delete_failed": "Den här borttagningslänken är ogiltig eller har gått ut.",
+  "txt_recover_delete_missing": "Borttagningslänken är ofullständig.",
 });
 
 export default sv;

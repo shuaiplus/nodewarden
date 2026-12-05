@@ -1538,6 +1538,12 @@ Object.assign(es, {
   "txt_email_send_all": "Enviar todos los tipos de correo",
   "txt_email_all_sent": "Se enviaron los {count} tipos de correo",
   "txt_email_all_partial": "{sent} enviados, {failed} fallidos",
+  "txt_recover_delete_title": "Eliminar tu cuenta",
+  "txt_recover_delete_eyebrow": "Eliminación de cuenta",
+  "txt_recover_delete_working": "Eliminando tu cuenta...",
+  "txt_recover_delete_success": "Tu cuenta ha sido eliminada.",
+  "txt_recover_delete_failed": "Este enlace de eliminación no es válido o ha caducado.",
+  "txt_recover_delete_missing": "El enlace de eliminación está incompleto.",
 });
 
 export default es;

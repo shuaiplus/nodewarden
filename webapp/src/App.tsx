@@ -7,6 +7,7 @@ import AuthRequestApprovalDialog from '@/components/AuthRequestApprovalDialog';
 import AuthViews from '@/components/AuthViews';
 import NotFoundPage from '@/components/NotFoundPage';
 import VerifyEmailPage from '@/components/VerifyEmailPage';
+import VerifyRecoverDeletePage from '@/components/VerifyRecoverDeletePage';
 import PublicSendPage from '@/components/PublicSendPage';
 import RecoverTwoFactorPage from '@/components/RecoverTwoFactorPage';
 import JwtWarningPage from '@/components/JwtWarningPage';
@@ -109,7 +110,7 @@ const SETTINGS_ACCOUNT_ROUTE = '/settings/account';
 const SETTINGS_DOMAIN_RULES_ROUTE = '/settings/domain-rules';
 const DEVICE_MANAGEMENT_ROUTE = '/settings/security/device-management';
 const LEGACY_DEVICE_MANAGEMENT_ROUTE = '/security/devices';
-const AUTH_ROUTE_PATHS = ['/', '/login', '/register', '/lock', '/recover-2fa', '/verify-email'] as const;
+const AUTH_ROUTE_PATHS = ['/', '/login', '/register', '/lock', '/recover-2fa', '/verify-email', '/verify-recover-delete'] as const;
 const APP_ROUTE_PATHS = [
   '/',
   '/vault',
@@ -2283,6 +2284,15 @@ export default function App() {
     return (
       <>
         <VerifyEmailPage />
+        {renderPassiveOverlays()}
+      </>
+    );
+  }
+
+  if (routeLocation === '/verify-recover-delete') {
+    return (
+      <>
+        <VerifyRecoverDeletePage />
         {renderPassiveOverlays()}
       </>
     );

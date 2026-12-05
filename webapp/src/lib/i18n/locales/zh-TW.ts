@@ -1615,6 +1615,12 @@ Object.assign(zhTW, {
   "txt_email_send_all": "傳送所有郵件類型",
   "txt_email_all_sent": "已傳送全部 {count} 種郵件",
   "txt_email_all_partial": "已傳送 {sent} 封，失敗 {failed} 封",
+  "txt_recover_delete_title": "刪除你的帳戶",
+  "txt_recover_delete_eyebrow": "帳戶刪除",
+  "txt_recover_delete_working": "正在刪除你的帳戶...",
+  "txt_recover_delete_success": "你的帳戶已被刪除。",
+  "txt_recover_delete_failed": "此刪除連結無效或已過期。",
+  "txt_recover_delete_missing": "刪除連結不完整。",
 });
 
 export default zhTW;

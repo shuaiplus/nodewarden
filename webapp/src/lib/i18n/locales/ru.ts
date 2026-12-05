@@ -1538,6 +1538,12 @@ Object.assign(ru, {
   "txt_email_send_all": "Отправить все типы писем",
   "txt_email_all_sent": "Отправлены все типы писем ({count})",
   "txt_email_all_partial": "Отправлено: {sent}, ошибок: {failed}",
+  "txt_recover_delete_title": "Удалить аккаунт",
+  "txt_recover_delete_eyebrow": "Удаление аккаунта",
+  "txt_recover_delete_working": "Удаление аккаунта...",
+  "txt_recover_delete_success": "Ваш аккаунт удалён.",
+  "txt_recover_delete_failed": "Эта ссылка для удаления недействительна или истекла.",
+  "txt_recover_delete_missing": "Ссылка для удаления неполная.",
 });
 
 export default ru;

@@ -1618,6 +1618,12 @@ Object.assign(en, {
   "txt_email_send_all": "Send all email types",
   "txt_email_all_sent": "All {count} email types sent",
   "txt_email_all_partial": "{sent} sent, {failed} failed",
+  "txt_recover_delete_title": "Delete your account",
+  "txt_recover_delete_eyebrow": "Account deletion",
+  "txt_recover_delete_working": "Deleting your account...",
+  "txt_recover_delete_success": "Your account has been deleted.",
+  "txt_recover_delete_failed": "This deletion link is invalid or has expired.",
+  "txt_recover_delete_missing": "The deletion link is incomplete.",
 });
 
 export default en;
