@@ -112,6 +112,10 @@ export interface User {
   emailVerifiedAt?: string | null;
   // Set only when this account was created while SIGNUPS_VERIFY was enabled.
   emailVerificationRequired?: boolean;
+  // Pending target address for an in-progress email change (null when none).
+  emailNew?: string | null;
+  // HMAC hash of the one-time code mailed to emailNew (null when none pending).
+  emailNewToken?: string | null;
   createdAt: string;
   updatedAt: string;
 }

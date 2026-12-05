@@ -38,6 +38,8 @@ CREATE TABLE IF NOT EXISTS users (
   user_key_id TEXT,
   email_verified_at TEXT,
   email_verification_required INTEGER NOT NULL DEFAULT 0,
+  email_new TEXT,
+  email_new_token TEXT,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );

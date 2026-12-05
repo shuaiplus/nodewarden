@@ -31,6 +31,8 @@ const SCHEMA_STATEMENTS: readonly string[] = [
   'ALTER TABLE users ADD COLUMN user_key_id TEXT',
   'ALTER TABLE users ADD COLUMN email_verified_at TEXT',
   'ALTER TABLE users ADD COLUMN email_verification_required INTEGER NOT NULL DEFAULT 0',
+  'ALTER TABLE users ADD COLUMN email_new TEXT',
+  'ALTER TABLE users ADD COLUMN email_new_token TEXT',
 
   'CREATE TABLE IF NOT EXISTS domain_settings (' +
   'user_id TEXT PRIMARY KEY, equivalent_domains TEXT NOT NULL DEFAULT \'[]\', custom_equivalent_domains TEXT NOT NULL DEFAULT \'[]\', excluded_global_equivalent_domains TEXT NOT NULL DEFAULT \'[]\', updated_at TEXT NOT NULL, ' +
