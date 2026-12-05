@@ -29,6 +29,7 @@ type BackupTableName =
   | 'domain_settings'
   | 'user_revisions'
   | 'webauthn_credentials'
+  | 'email_two_factor'
   | 'folders'
   | 'ciphers'
   | 'attachments';
@@ -39,6 +40,7 @@ const BACKUP_TABLES: BackupTableName[] = [
   'domain_settings',
   'user_revisions',
   'webauthn_credentials',
+  'email_two_factor',
   'folders',
   'ciphers',
   'attachments',
@@ -56,6 +58,7 @@ export interface BackupImportResultBody {
     domainSettings: number;
     userRevisions: number;
     webauthnCredentials: number;
+    emailTwoFactor: number;
     folders: number;
     ciphers: number;
     attachments: number;
@@ -175,6 +178,7 @@ function buildResetImportTargetStatements(db: D1Database): D1PreparedStatement[]
     'DELETE FROM attachments',
     'DELETE FROM ciphers',
     'DELETE FROM folders',
+    'DELETE FROM email_two_factor',
     'DELETE FROM webauthn_credentials',
     'DELETE FROM domain_settings',
     'DELETE FROM user_revisions',
@@ -304,12 +308,21 @@ async function importPreparedBackupRows(db: D1Database, payload: BackupPayload['
       ...row,
       verify_devices: row.verify_devices ?? 0,
       yubikey_nfc: row.yubikey_nfc ?? 0,
+      email_verified_at: row.email_verified_at ?? null,
+      email_verification_required: row.email_verification_required ?? 0,
     })),
     domain_settings: cloneRows(payload.domain_settings || []),
     user_revisions: cloneRows(payload.user_revisions || []),
     webauthn_credentials: cloneRows(payload.webauthn_credentials || []).map((row) => ({
       ...row,
       purpose: normalizeAccountPasskeyPurpose(row.purpose),
+    })),
+    email_two_factor: cloneRows(payload.email_two_factor || []).map((row) => ({
+      user_id: row.user_id,
+      email: row.email,
+      enabled: row.enabled ? 1 : 0,
+      created_at: row.created_at,
+      updated_at: row.updated_at,
     })),
     folders: cloneRows(payload.folders || []),
     ciphers: cloneRows(payload.ciphers || []).map((row) => ({
@@ -639,8 +652,18 @@ async function importBackupRows(db: D1Database, payload: BackupPayload['db'], us
     buildInsertStatements(
       db,
       tableName('users'),
-      ['id', 'email', 'name', 'master_password_hint', 'master_password_hash', 'key', 'private_key', 'public_key', 'kdf_type', 'kdf_iterations', 'kdf_memory', 'kdf_parallelism', 'security_stamp', 'role', 'status', 'verify_devices', 'totp_secret', 'totp_recovery_code', 'yubikey_key1', 'yubikey_key2', 'yubikey_key3', 'yubikey_key4', 'yubikey_key5', 'yubikey_nfc', 'created_at', 'updated_at'],
+      ['id', 'email', 'name', 'master_password_hint', 'master_password_hash', 'key', 'private_key', 'public_key', 'kdf_type', 'kdf_iterations', 'kdf_memory', 'kdf_parallelism', 'security_stamp', 'role', 'status', 'verify_devices', 'totp_secret', 'totp_recovery_code', 'yubikey_key1', 'yubikey_key2', 'yubikey_key3', 'yubikey_key4', 'yubikey_key5', 'yubikey_nfc', 'email_verified_at', 'email_verification_required', 'created_at', 'updated_at'],
       payload.users || []
+    )
+  );
+  await runInsertBatch(
+    db,
+    tableName('email_two_factor'),
+    buildInsertStatements(
+      db,
+      tableName('email_two_factor'),
+      ['user_id', 'email', 'enabled', 'created_at', 'updated_at'],
+      payload.email_two_factor || []
     )
   );
   await runInsertBatch(
@@ -738,6 +761,7 @@ export async function importBackupArchiveBytes(
       domain_settings: (db.domain_settings || []).length,
       user_revisions: (db.user_revisions || []).length,
       webauthn_credentials: (db.webauthn_credentials || []).length,
+      email_two_factor: (db.email_two_factor || []).length,
       folders: (db.folders || []).length,
       ciphers: (db.ciphers || []).length,
       attachments: (db.attachments || []).length,
@@ -761,6 +785,7 @@ export async function importBackupArchiveBytes(
       domain_settings: (db.domain_settings || []).length,
       user_revisions: (db.user_revisions || []).length,
       webauthn_credentials: (db.webauthn_credentials || []).length,
+      email_two_factor: (db.email_two_factor || []).length,
       folders: (db.folders || []).length,
       ciphers: (db.ciphers || []).length,
       attachments: restored.restoredAttachments.length,
@@ -802,6 +827,7 @@ export async function importBackupArchiveBytes(
           domainSettings: (db.domain_settings || []).length,
           userRevisions: (db.user_revisions || []).length,
           webauthnCredentials: (db.webauthn_credentials || []).length,
+          emailTwoFactor: (db.email_two_factor || []).length,
           folders: (db.folders || []).length,
           ciphers: (db.ciphers || []).length,
           attachments: restored.restoredAttachments.length,
@@ -879,6 +905,7 @@ export async function importRemoteBackupArchiveBytes(
       domain_settings: (db.domain_settings || []).length,
       user_revisions: (db.user_revisions || []).length,
       webauthn_credentials: (db.webauthn_credentials || []).length,
+      email_two_factor: (db.email_two_factor || []).length,
       folders: (db.folders || []).length,
       ciphers: (db.ciphers || []).length,
       attachments: (db.attachments || []).length,
@@ -902,6 +929,7 @@ export async function importRemoteBackupArchiveBytes(
       domain_settings: (db.domain_settings || []).length,
       user_revisions: (db.user_revisions || []).length,
       webauthn_credentials: (db.webauthn_credentials || []).length,
+      email_two_factor: (db.email_two_factor || []).length,
       folders: (db.folders || []).length,
       ciphers: (db.ciphers || []).length,
       attachments: restored.restoredAttachments.length,
@@ -949,6 +977,7 @@ export async function importRemoteBackupArchiveBytes(
           domainSettings: (db.domain_settings || []).length,
           userRevisions: (db.user_revisions || []).length,
           webauthnCredentials: (db.webauthn_credentials || []).length,
+          emailTwoFactor: (db.email_two_factor || []).length,
           folders: (db.folders || []).length,
           ciphers: (db.ciphers || []).length,
           attachments: restored.restoredAttachments.length,

@@ -4,6 +4,7 @@ import { errorResponse } from '../utils/response';
 import { cipherToResponse, isCipherResponseSyncCompatible, shouldPreserveRepairableCipherUris } from './ciphers';
 import { sendToResponse } from './sends';
 import { LIMITS } from '../config/limits';
+import { isEmail2faEnabled } from '../services/mail/config';
 import {
   buildUserDecryptionCompat,
   buildUserDecryptionOptions,
@@ -59,9 +60,10 @@ export async function handleSync(request: Request, env: Env, userId: string): Pr
     return errorResponse('User not found', 404);
   }
 
-  const [revisionDate, accountPasskeys] = await Promise.all([
+  const [revisionDate, accountPasskeys, emailTwoFactor] = await Promise.all([
     storage.getRevisionDate(userId),
     storage.getAccountPasskeyCredentialsByUserId(userId),
+    storage.getEmailTwoFactor(userId),
   ]);
   const accountPasskeyCacheTag = accountPasskeys
     .map((credential) => [
@@ -90,7 +92,7 @@ export async function handleSync(request: Request, env: Env, userId: string): Pr
   const userDecryptionOptions = buildUserDecryptionOptions(user, webAuthnPrfOptions[0] || null);
   const validFolderIds = new Set(folders.map((folder) => folder.id));
 
-  const profile: ProfileResponse = buildProfileResponse(user, env);
+  const profile: ProfileResponse = buildProfileResponse(user, env, { emailTwoFactorEnabled: !!emailTwoFactor?.enabled && isEmail2faEnabled(env) });
 
   const cipherResponses: CipherResponse[] = [];
   for (const cipher of ciphers) {

@@ -10,6 +10,7 @@ import type { CiphersImportPayload } from '@/lib/api/vault';
 import { t } from '@/lib/i18n';
 import type { AccountPasskeyCredential, AdminInvite, AdminUser, AuditLogListResult, AuditLogSettings, AuthRequest, AuthorizedDevice, Cipher, CustomEquivalentDomain, DomainRules, Folder as VaultFolder, Profile, Send, SendDraft, SessionState, TwoFactorPasskeySettings, VaultDraft, YubiKeyOtpSettings } from '@/lib/types';
 import type { ExportRequest } from '@/lib/export-formats';
+import type { AuthedFetch } from '@/lib/api/shared';
 
 const VaultPage = lazy(() => import('@/components/VaultPage'));
 const SendsPage = lazy(() => import('@/components/SendsPage'));
@@ -38,6 +39,7 @@ function LegacyBackupRedirect(props: { onNavigate: (path: string) => void }) {
 export interface AppMainRoutesProps {
   profile: Profile | null;
   profileLoading: boolean;
+  authedFetch: AuthedFetch;
   session: SessionState | null;
   mobileLayout: boolean;
   mobileSidebarToggleKey: number;
@@ -301,6 +303,7 @@ export default function AppMainRoutes(props: AppMainRoutesProps) {
             <Suspense fallback={<RouteContentFallback />}>
               <SettingsPage
                 profile={props.profile}
+                authedFetch={props.authedFetch}
                 totpEnabled={props.totpEnabled}
                 yubikeyEnabled={props.yubikeyEnabled}
                 passkey2faEnabled={props.passkey2faEnabled}
@@ -477,6 +480,8 @@ export default function AppMainRoutes(props: AppMainRoutesProps) {
               invites={props.invites}
               loading={props.adminLoading}
               error={props.adminError}
+              authedFetch={props.authedFetch}
+              onNotify={props.onNotify}
               onRefresh={props.onRefreshAdmin}
               onCreateInvite={props.onCreateInvite}
               onDeleteInvalidInvites={props.onDeleteInvalidInvites}

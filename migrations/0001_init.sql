@@ -36,6 +36,8 @@ CREATE TABLE IF NOT EXISTS users (
   totp_recovery_code TEXT,
   api_key TEXT,
   user_key_id TEXT,
+  email_verified_at TEXT,
+  email_verification_required INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
@@ -295,3 +297,28 @@ CREATE TABLE IF NOT EXISTS used_attachment_download_tokens (
   jti TEXT PRIMARY KEY,
   expires_at INTEGER NOT NULL
 );
+
+-- Email-backed features
+CREATE TABLE IF NOT EXISTS email_two_factor (
+  user_id TEXT PRIMARY KEY,
+  email TEXT NOT NULL,
+  enabled INTEGER NOT NULL DEFAULT 0,
+  token_hash TEXT,
+  token_sent_at INTEGER,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS sends_otp (
+  send_id TEXT NOT NULL,
+  email TEXT NOT NULL,
+  code_hash TEXT NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  expires_at INTEGER NOT NULL,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (send_id, email),
+  FOREIGN KEY (send_id) REFERENCES sends(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_sends_otp_expires ON sends_otp(expires_at);

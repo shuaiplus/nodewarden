@@ -27,9 +27,21 @@ import { createPasskeyUserVerificationToken } from '../utils/user-verification-t
 import { constantTimeEquals, verifyApiKey } from '../utils/api-key';
 import { isYubiKeyEnabled, userYubiKeyPublicIds, verifyYubicoOtp, yubiKeyPublicIdFromOtp } from '../utils/yubico-otp';
 import { getYubicoCredentials, initializeYubicoCredentialsOnce } from '../services/yubico-config';
+import {
+  clientIpFromRequest,
+  isEmail2faEnabled,
+  isMailConfigured,
+  isSignupsVerifyEnabled,
+  queueMail,
+  sendNewDeviceLoggedInEmail,
+  sendRecoverTwoFactorEmail,
+  sendVerifyEmailEmail,
+} from '../services/mail';
+import { validateEmailTwoFactorLoginCode } from './two-factor-email';
 
 const TWO_FACTOR_REMEMBER_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const TWO_FACTOR_PROVIDER_AUTHENTICATOR = 0;
+const TWO_FACTOR_PROVIDER_EMAIL = 1;
 const TWO_FACTOR_PROVIDER_YUBIKEY = 3;
 const TWO_FACTOR_PROVIDER_REMEMBER = 5;
 const TWO_FACTOR_PROVIDER_WEBAUTHN = 7;
@@ -257,6 +269,8 @@ async function twoFactorRequiredResponse(
   if (user) {
     webAuthnOptions = await buildTwoFactorPasskeyAssertionOptions(request, env, storage, user) as Record<string, unknown> | null;
     if (webAuthnOptions) providers.push(String(TWO_FACTOR_PROVIDER_WEBAUTHN));
+    const emailTwoFactor = await storage.getEmailTwoFactor(user.id);
+    if (emailTwoFactor?.enabled && isEmail2faEnabled(env)) providers.push(String(TWO_FACTOR_PROVIDER_EMAIL));
   }
   const providers2: Record<string, Record<string, unknown> | null> = {};
   for (const provider of providers) {
@@ -325,6 +339,45 @@ async function recordFailedTwoFactorAndBuildResponse(
     );
   }
   return identityErrorResponse('Two-step token is invalid. Try again.', 'invalid_grant', 400);
+}
+
+
+async function enforceVerifiedEmailForLogin(
+  env: Env,
+  rateLimit: RateLimitService,
+  user: User,
+  request: Request
+): Promise<Response | null> {
+  if (!user.emailVerificationRequired || !isSignupsVerifyEnabled(env)) return null;
+
+  const resend = await rateLimit.consumeBudget(`${user.id}:verify-email-resend`, 1);
+  if (resend.allowed) {
+    queueMail(
+      sendVerifyEmailEmail(env, { to: user.email, userId: user.id, request }),
+      'verification email'
+    );
+  }
+
+  return identityErrorResponse('Please verify your email before trying again.', 'invalid_grant', 400);
+}
+
+function queueNewDeviceLoginEmail(
+  env: Env,
+  request: Request,
+  user: User,
+  deviceInfo: ReturnType<typeof readAuthRequestDeviceInfo>
+): void {
+  if (!isMailConfigured(env)) return;
+  queueMail(
+    sendNewDeviceLoggedInEmail(env, {
+      to: user.email,
+      ip: clientIpFromRequest(request),
+      deviceName: deviceInfo.deviceName,
+      deviceType: deviceInfo.deviceType,
+      request,
+    }),
+    'new device login email'
+  );
 }
 
 // POST /identity/connect/token
@@ -444,12 +497,17 @@ export async function handleToken(request: Request, env: Env): Promise<Response>
       );
     }
 
+    const unverifiedEmailResponse = await enforceVerifiedEmailForLogin(env, rateLimit, user, request);
+    if (unverifiedEmailResponse) return unverifiedEmailResponse;
+
     // Optional 2FA: enabled by any supported per-user provider.
     let trustedTwoFactorTokenToReturn: string | undefined;
     const effectiveTotpSecret = resolveTotpSecret(user.totpSecret);
     const effectiveYubiKeyPublicIds = userYubiKeyPublicIds(user);
     const effectiveWebAuthnCredentials = await storage.getAccountPasskeyCredentialsByUserId(user.id, 'twoFactor');
-    if (effectiveTotpSecret || effectiveYubiKeyPublicIds.length > 0 || effectiveWebAuthnCredentials.length > 0) {
+    const emailTwoFactor = await storage.getEmailTwoFactor(user.id);
+    const emailTwoFactorUsable = !!emailTwoFactor?.enabled && isEmail2faEnabled(env);
+    if (effectiveTotpSecret || effectiveYubiKeyPublicIds.length > 0 || effectiveWebAuthnCredentials.length > 0 || emailTwoFactorUsable) {
       const normalizedTwoFactorProvider = String(twoFactorProvider ?? '').trim();
       const normalizedTwoFactorToken = String(twoFactorToken ?? '').trim();
       let rememberRequested = ['1', 'true', 'True', 'TRUE', 'on', 'yes', 'Yes', 'YES'].includes(String(twoFactorRemember || '').trim());
@@ -521,6 +579,14 @@ export async function handleToken(request: Request, env: Env): Promise<Response>
         } catch {
           return recordFailedTwoFactorAndBuildResponse(rateLimit, loginIdentifier);
         }
+      } else if (normalizedTwoFactorProvider === String(TWO_FACTOR_PROVIDER_EMAIL)) {
+        if (!emailTwoFactorUsable) {
+          return recordFailedTwoFactorAndBuildResponse(rateLimit, loginIdentifier);
+        }
+        const emailResult = await validateEmailTwoFactorLoginCode(env, user, normalizedTwoFactorToken);
+        if (!emailResult.ok) {
+          return recordFailedTwoFactorAndBuildResponse(rateLimit, loginIdentifier);
+        }
       } else if (
         normalizedTwoFactorProvider === TWO_FACTOR_PROVIDER_RECOVERY_CODE_RESPONSE ||
         normalizedTwoFactorProvider === String(TWO_FACTOR_PROVIDER_RECOVERY_CODE) ||
@@ -545,6 +611,16 @@ export async function handleToken(request: Request, env: Env): Promise<Response>
         await storage.saveUser(user);
         await storage.deleteRefreshTokensByUserId(user.id);
         AuthService.invalidateUserCache(user.id);
+        if (isMailConfigured(env)) {
+          queueMail(
+            sendRecoverTwoFactorEmail(env, {
+              to: user.email,
+              ip: clientIpFromRequest(request),
+              request,
+            }),
+            'two-step recovery email'
+          );
+        }
         rememberRequested = false;
       } else {
         // Unsupported provider for this server profile behaves as an invalid 2FA attempt.
@@ -568,9 +644,14 @@ export async function handleToken(request: Request, env: Env): Promise<Response>
     }
 
     // Persist device only after successful password + (optional) 2FA verification.
+    const deviceWasNew = !!deviceInfo.deviceIdentifier
+      && !(await storage.getDevice(user.id, deviceInfo.deviceIdentifier));
     const deviceSession = await persistAndResolveDeviceSession(storage, user.id, deviceInfo);
     if (deviceSession) {
       await persistIdentityDevicePushToken(env, storage, user.id, deviceSession, deviceInfo.deviceType, body);
+    }
+    if (deviceWasNew && deviceSession) {
+      queueNewDeviceLoginEmail(env, request, user, deviceInfo);
     }
 
     // Successful login - clear failed attempts
@@ -683,10 +764,18 @@ export async function handleToken(request: Request, env: Env): Promise<Response>
       return identityErrorResponse('Account is disabled', 'invalid_grant', 400);
     }
 
+    const unverifiedEmailResponse = await enforceVerifiedEmailForLogin(env, rateLimit, user, request);
+    if (unverifiedEmailResponse) return unverifiedEmailResponse;
+
     const deviceInfo = readAuthRequestDeviceInfo(body, request);
+    const deviceWasNew = !!deviceInfo.deviceIdentifier
+      && !(await storage.getDevice(user.id, deviceInfo.deviceIdentifier));
     const deviceSession = await persistAndResolveDeviceSession(storage, user.id, deviceInfo);
     if (deviceSession) {
       await persistIdentityDevicePushToken(env, storage, user.id, deviceSession, deviceInfo.deviceType, body);
+    }
+    if (deviceWasNew && deviceSession) {
+      queueNewDeviceLoginEmail(env, request, user, deviceInfo);
     }
 
     await rateLimit.clearLoginAttempts(loginIdentifier);
@@ -902,7 +991,10 @@ export async function handleToken(request: Request, env: Env): Promise<Response>
       passwordHashB64,
       password,
       rateLimit,
-      clientIdentifier || undefined
+      clientIdentifier || undefined,
+      String(body.email || '').trim() || null,
+      String(body.otp || '').trim() || null,
+      request
     );
     if ('error' in result) {
       return result.error;

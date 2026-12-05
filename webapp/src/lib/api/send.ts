@@ -98,6 +98,8 @@ export async function createSend(
   const maxAccessCount = parseMaxAccessCountRaw(draft.maxAccessCount);
   const password = String(draft.password || '');
   const passwordHash = password ? await hashSendPasswordB64(password, sendKeyMaterial) : null;
+  const authType = draft.authType ?? (passwordHash ? 1 : 2);
+  const emails = String(draft.emails || '').trim();
 
   if (draft.type === 'text') {
     const text = String(draft.text || '').trim();
@@ -114,7 +116,9 @@ export async function createSend(
         hidden: false,
       },
       maxAccessCount,
-      password: passwordHash,
+      authType,
+      ...(authType === 0 ? { emails } : {}),
+      password: authType === 0 ? null : passwordHash,
       hideEmail: false,
       disabled: !!draft.disabled,
       deletionDate: deletionIso,
@@ -151,7 +155,9 @@ export async function createSend(
       },
       fileLength: encryptedFileBytes.byteLength,
       maxAccessCount,
-      password: passwordHash,
+      authType,
+      ...(authType === 0 ? { emails } : {}),
+      password: authType === 0 ? null : passwordHash,
       hideEmail: false,
       disabled: !!draft.disabled,
       deletionDate: deletionIso,
@@ -206,6 +212,8 @@ export async function updateSend(
 
   const passwordRaw = String(draft.password || '');
   const passwordHash = passwordRaw ? await hashSendPasswordB64(passwordRaw, sendKeyMaterial) : null;
+  const authType = draft.authType ?? (send.password ? 1 : 2);
+  const emails = String(draft.emails || '').trim();
 
   const payload = {
     id: send.id,
@@ -218,7 +226,9 @@ export async function updateSend(
       hidden: false,
     },
     maxAccessCount,
-    password: passwordHash,
+    authType,
+    ...(authType === 0 ? { emails } : {}),
+    ...(authType !== 0 ? { password: passwordHash } : {}),
     hideEmail: false,
     disabled: !!draft.disabled,
     deletionDate: deletionIso,
@@ -253,8 +263,18 @@ export async function bulkDeleteSends(authedFetch: AuthedFetch, ids: string[]): 
   }
 }
 
-async function buildPublicSendAccessPayload(password?: string, keyPart?: string | null): Promise<Record<string, unknown>> {
+async function buildPublicSendAccessPayload(
+  password?: string,
+  keyPart?: string | null,
+  email?: string | null,
+  otp?: string | null
+): Promise<Record<string, unknown>> {
   const payload: Record<string, unknown> = {};
+  const plainEmail = String(email || '').trim();
+  const plainOtp = String(otp || '').trim();
+  if (plainEmail) payload.email = plainEmail;
+  if (plainOtp) payload.otp = plainOtp;
+
   const plainPassword = String(password || '').trim();
   if (!plainPassword) return payload;
 
@@ -272,37 +292,52 @@ async function buildPublicSendAccessPayload(password?: string, keyPart?: string 
   return payload;
 }
 
+async function parseSendAccessError(resp: Response, fallback: string): Promise<Error & { status?: number; sendAccessErrorType?: string }> {
+  let body: Record<string, unknown> | null = null;
+  try {
+    body = await resp.clone().json() as Record<string, unknown>;
+  } catch {
+    body = null;
+  }
+  const errorType = typeof body?.send_access_error_type === 'string' ? body.send_access_error_type : undefined;
+  const message = await parseErrorMessage(resp, fallback);
+  const error = createApiError(message, resp.status) as Error & { status?: number; sendAccessErrorType?: string };
+  if (errorType) error.sendAccessErrorType = errorType;
+  return error;
+}
+
 export async function accessPublicSend(
   accessId: string,
   keyPart?: string | null,
   password?: string,
-  options?: { signal?: AbortSignal }
+  options?: { signal?: AbortSignal; email?: string | null; otp?: string | null }
 ): Promise<unknown> {
-  const payload = await buildPublicSendAccessPayload(password, keyPart);
+  const payload = await buildPublicSendAccessPayload(password, keyPart, options?.email, options?.otp);
   const resp = await fetch(`/api/sends/access/${encodeURIComponent(accessId)}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
     signal: options?.signal,
   });
-  if (!resp.ok) {
-    const message = await parseErrorMessage(resp, 'Failed to access send');
-    throw createApiError(message, resp.status);
-  }
+  if (!resp.ok) throw await parseSendAccessError(resp, 'Failed to access send');
   return (await parseJson<unknown>(resp)) || null;
 }
 
-export async function accessPublicSendFile(sendId: string, fileId: string, keyPart?: string | null, password?: string): Promise<string> {
-  const payload = await buildPublicSendAccessPayload(password, keyPart);
+export async function accessPublicSendFile(
+  sendId: string,
+  fileId: string,
+  keyPart?: string | null,
+  password?: string,
+  email?: string | null,
+  otp?: string | null
+): Promise<string> {
+  const payload = await buildPublicSendAccessPayload(password, keyPart, email, otp);
   const resp = await fetch(`/api/sends/${encodeURIComponent(sendId)}/access/file/${encodeURIComponent(fileId)}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
   });
-  if (!resp.ok) {
-    const message = await parseErrorMessage(resp, 'Failed to access send file');
-    throw createApiError(message, resp.status);
-  }
+  if (!resp.ok) throw await parseSendAccessError(resp, 'Failed to access send file');
   const body = await parseJson<{ url?: string }>(resp);
   if (!body?.url) throw new Error('Missing file URL');
   return body.url;

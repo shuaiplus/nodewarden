@@ -25,7 +25,15 @@ import {
   handleDisableTwoFactorProvider,
   handleGetApiKey,
   handleRotateApiKey,
+  handleSendVerifyEmail,
+  handleVerifyEmailToken,
 } from './handlers/accounts';
+import {
+  handleDisableTwoFactorEmail,
+  handleEnableTwoFactorEmail,
+  handleGetTwoFactorEmail,
+  handleSendTwoFactorEmailSetup,
+} from './handlers/two-factor-email';
 import {
   handleGetCiphers,
   handleGetCipher,
@@ -125,10 +133,6 @@ export async function handleAuthenticatedRoute(
   const mailBackedAccountPaths = new Set([
     '/api/accounts/email-token',
     '/accounts/email-token',
-    '/api/accounts/verify-email',
-    '/accounts/verify-email',
-    '/api/accounts/verify-email-token',
-    '/accounts/verify-email-token',
     '/api/accounts/request-otp',
     '/accounts/request-otp',
     '/api/accounts/verify-otp',
@@ -138,18 +142,26 @@ export async function handleAuthenticatedRoute(
     return unsupportedResponse('Email delivery is not supported by this server.');
   }
 
-  const emailTwoFactorPaths = new Set([
-    '/api/two-factor/get-email',
-    '/two-factor/get-email',
-    '/api/two-factor/send-email',
-    '/two-factor/send-email',
-    '/api/two-factor/send-email-login',
-    '/two-factor/send-email-login',
-    '/api/two-factor/email',
-    '/two-factor/email',
-  ]);
-  if (emailTwoFactorPaths.has(path) && (method === 'POST' || method === 'PUT' || method === 'DELETE')) {
-    return unsupportedResponse('Email two-step login is not supported by this server.');
+  if ((path === '/api/accounts/verify-email' || path === '/accounts/verify-email') && method === 'POST') {
+    return handleSendVerifyEmail(request, env, userId);
+  }
+
+  if ((path === '/api/accounts/verify-email-token' || path === '/accounts/verify-email-token') && method === 'POST') {
+    return handleVerifyEmailToken(request, env);
+  }
+
+  if ((path === '/api/two-factor/get-email' || path === '/two-factor/get-email') && method === 'POST') {
+    return handleGetTwoFactorEmail(request, env, userId);
+  }
+
+  if ((path === '/api/two-factor/send-email' || path === '/two-factor/send-email') && method === 'POST') {
+    return handleSendTwoFactorEmailSetup(request, env, userId);
+  }
+
+  if (path === '/api/two-factor/email' || path === '/two-factor/email') {
+    if (method === 'PUT' || method === 'POST') return handleEnableTwoFactorEmail(request, env, userId);
+    if (method === 'DELETE') return handleDisableTwoFactorEmail(request, env, userId);
+    return errorResponse('Method not allowed', 405);
   }
 
   if (path === '/api/accounts/profile') {

@@ -13,6 +13,52 @@ export interface Env {
   // Optional fallback for attachment/send file storage (no credit card required).
   ATTACHMENTS_KV?: KVNamespace;
   JWT_SECRET: string;
+  // Absolute application URL used for links in outgoing email. Falls back to the request origin.
+  APP_URL?: string;
+  // Vaultwarden-compatible alias for APP_URL.
+  DOMAIN?: string;
+
+  // Optional outgoing email. Set either MAIL_TRANSPORT or one of the transport
+  // credentials; when both are present, MAIL_TRANSPORT picks the winner.
+  MAIL_TRANSPORT?: string;
+  EMAIL_TRANSPORT?: string;
+  MAIL_FROM?: string;
+  MAIL_FROM_NAME?: string;
+
+  // SMTP transport (Cloudflare Workers outbound TCP; port 25 is blocked).
+  SMTP_HOST?: string;
+  SMTP_PORT?: string;
+  SMTP_SECURITY?: string;
+  SMTP_SSL?: string;
+  SMTP_EXPLICIT_TLS?: string;
+  SMTP_FROM?: string;
+  SMTP_FROM_NAME?: string;
+  SMTP_USERNAME?: string;
+  SMTP_PASSWORD?: string;
+  SMTP_AUTH_MECHANISM?: string;
+  SMTP_TIMEOUT?: string;
+  SMTP_HELO_NAME?: string;
+  HELO_NAME?: string;
+  SMTP_DEBUG?: string;
+  SMTP_ACCEPT_INVALID_CERTS?: string;
+  SMTP_ACCEPT_INVALID_HOSTNAMES?: string;
+
+  // Resend HTTP API transport.
+  RESEND_API_KEY?: string;
+  RESEND_FROM?: string;
+  RESEND_FROM_NAME?: string;
+  RESEND_API_URL?: string;
+  RESEND_REPLY_TO?: string;
+
+  // Email-backed account features.
+  SIGNUPS_VERIFY?: string;
+  PASSWORD_HINTS_ALLOWED?: string;
+  SHOW_PASSWORD_HINT?: string;
+  EMAIL_2FA_ENABLED?: string;
+  EMAIL_TOKEN_SIZE?: string;
+  EMAIL_EXPIRATION_TIME?: string;
+  EMAIL_ATTEMPTS_LIMIT?: string;
+
   WEBAUTHN_RP_ID?: string;
   WEBAUTHN_RP_NAME?: string;
   WEBAUTHN_ALLOWED_ORIGINS?: string;
@@ -62,6 +108,10 @@ export interface User {
   apiKey: string | null;
   // Client-reported id of the current user key (32 lowercase hex chars); metadata only.
   userKeyId?: string | null;
+  // Null when the account predates email verification or the address is unverified.
+  emailVerifiedAt?: string | null;
+  // Set only when this account was created while SIGNUPS_VERIFY was enabled.
+  emailVerificationRequired?: boolean;
   createdAt: string;
   updatedAt: string;
 }

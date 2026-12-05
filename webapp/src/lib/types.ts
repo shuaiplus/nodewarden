@@ -283,6 +283,7 @@ export interface Send {
   accessCount?: number;
   password?: string | null;
   authType?: number | null;
+  emails?: string | null;
   disabled?: boolean;
   revisionDate?: string;
   expirationDate?: string | null;
@@ -312,6 +313,8 @@ export interface SendDraft {
   maxAccessCount: string;
   password: string;
   hasPassword?: boolean;
+  authType?: 0 | 1 | 2;
+  emails?: string;
   disabled: boolean;
 }
 
