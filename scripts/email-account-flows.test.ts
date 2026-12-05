@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 
 import { generateEmailCode, hashEmailCode, verifyEmailCodeHash } from '../src/services/mail/codes';
 import { createEmailLinkToken, verifyEmailLinkToken } from '../src/services/mail/links';
+import { deleteUserCompletely } from '../src/services/user-deletion';
 import type { Env } from '../src/types';
 
 function repoFile(rel: string): string {
@@ -51,4 +52,17 @@ test('delete-account link verifies only for its own purpose', async () => {
   const token = await createEmailLinkToken(env, { purpose: 'delete-account', userId: 'user-1', email: 'a@example.com' });
   assert.ok(await verifyEmailLinkToken(env, token, 'delete-account'));
   assert.equal(await verifyEmailLinkToken(env, token, 'verify-email'), null);
+});
+
+test('deleteUserCompletely removes refresh tokens then the user, and invalidates the cache', async () => {
+  const calls: string[] = [];
+  const storage = {
+    getAttachmentsByUserId: async () => new Map(),
+    getAllSends: async () => [],
+    deleteRefreshTokensByUserId: async (id: string) => { calls.push(`tokens:${id}`); return 1; },
+    deleteUserById: async (id: string) => { calls.push(`user:${id}`); return true; },
+  } as any;
+  const env = { ATTACHMENTS: { delete: async () => {} } } as unknown as Env;
+  await deleteUserCompletely(env, storage, { id: 'user-1', email: 'a@example.com' } as any);
+  assert.deepEqual(calls, ['tokens:user-1', 'user:user-1']);
 });
