@@ -31,7 +31,8 @@
     "deploy:demo": "npm run build:demo && wrangler pages deploy dist --project-name nw-demo",
     "test:mail": "tsx --test scripts/mail.test.ts",
     "test:email-account-flows": "tsx --import ./scripts/offline-workers-loader.mjs --test scripts/email-account-flows.test.ts",
-    "test:client-compat": "tsx --import ./scripts/offline-workers-loader.mjs --test scripts/client-compat.test.ts"
+    "test:client-compat": "tsx --import ./scripts/offline-workers-loader.mjs --test scripts/client-compat.test.ts",
+    "test:ratelimit": "tsx --test scripts/ratelimit.test.ts"
   },
   "keywords": [
     "bitwarden",
