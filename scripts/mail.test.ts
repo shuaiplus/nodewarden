@@ -7,7 +7,7 @@ import { createEmailLinkToken, verifyEmailLinkToken } from '../src/services/mail
 import { buildMimeMessage, dotStuffMessage, formatMailbox, isValidEmailAddress } from '../src/services/mail/mime';
 import { sendResendMail } from '../src/services/mail/resend';
 import { sendSmtpMail, type SmtpSocketLike } from '../src/services/mail/smtp';
-import { deviceTypeLabel } from '../src/services/mail/device-types';
+import { deviceTypeLabel } from '../src/utils/device';
 import { newDeviceLoggedInTemplate, welcomeTemplate } from '../src/services/mail/templates';
 import type { Env } from '../src/types';
 
@@ -71,6 +71,9 @@ test('device type labels follow the Bitwarden enum', () => {
   assert.equal(deviceTypeLabel(null), 'Unknown Browser');
   assert.equal(deviceTypeLabel(undefined), 'Unknown Browser');
   assert.equal(deviceTypeLabel(999), 'Unknown Browser');
+  // Handlers can override the fallback (auth requests show a numeric label).
+  assert.equal(deviceTypeLabel(999, 'Device 999'), 'Device 999');
+  assert.equal(deviceTypeLabel(27, 'Device 27'), 'DuckDuckGo Extension');
 });
 
 test('security alerts never tell the recipient to ignore the message', () => {

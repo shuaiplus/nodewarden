@@ -4,7 +4,7 @@ import { getAppUrl, getEmailTokenSize, inspectMailConfig, resolveMailConfig } fr
 import { buildEmailLink, createEmailLinkToken } from './links';
 import { sendResendMail } from './resend';
 import { sendSmtpMail } from './smtp';
-import { deviceTypeLabel } from './device-types';
+import { deviceTypeLabel } from '../../utils/device';
 import {
   changeEmailExistingTemplate,
   changeEmailInvitedTemplate,
@@ -89,7 +89,7 @@ function formatDateTime(date: Date = new Date()): string {
   }
 }
 
-export { deviceTypeLabel } from './device-types';
+export { deviceTypeLabel } from '../../utils/device';
 
 export function clientIpFromRequest(request: Request): string {
   return String(
