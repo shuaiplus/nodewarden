@@ -136,3 +136,89 @@ export async function clearAuditLogs(authedFetch: AuthedFetch): Promise<number> 
   const body = await parseJson<{ deleted?: number }>(resp);
   return Number(body?.deleted || 0);
 }
+
+export interface AdminEmailStatus {
+  configured: boolean;
+  transport: 'smtp' | 'resend' | null;
+  fromEmail: string | null;
+  fromName: string | null;
+  appUrl: string | null;
+  smtpHost: string | null;
+  smtpPort: number | null;
+  smtpSecurity: string | null;
+  smtpAuthConfigured: boolean;
+  smtpAuthMechanisms: string[] | null;
+  resendConfigured: boolean;
+  resendReplyTo: string | null;
+  email2faEnabled: boolean;
+  signupsVerify: boolean;
+  passwordHintsAllowed: boolean;
+  showPasswordHint: boolean;
+  warnings: string[];
+  error: string | null;
+}
+
+export async function getAdminEmailStatus(authedFetch: AuthedFetch): Promise<AdminEmailStatus> {
+  const resp = await authedFetch('/api/admin/email');
+  if (!resp.ok) throw new Error('Failed to load email settings');
+  const body = await parseJson<AdminEmailStatus & { object?: string }>(resp);
+  return {
+    configured: !!body?.configured,
+    transport: body?.transport || null,
+    fromEmail: body?.fromEmail || null,
+    fromName: body?.fromName || null,
+    appUrl: body?.appUrl || null,
+    smtpHost: body?.smtpHost || null,
+    smtpPort: body?.smtpPort ?? null,
+    smtpSecurity: body?.smtpSecurity || null,
+    smtpAuthConfigured: !!body?.smtpAuthConfigured,
+    smtpAuthMechanisms: body?.smtpAuthMechanisms || null,
+    resendConfigured: !!body?.resendConfigured,
+    resendReplyTo: body?.resendReplyTo || null,
+    email2faEnabled: !!body?.email2faEnabled,
+    signupsVerify: !!body?.signupsVerify,
+    passwordHintsAllowed: body?.passwordHintsAllowed !== false,
+    showPasswordHint: !!body?.showPasswordHint,
+    warnings: Array.isArray(body?.warnings) ? body.warnings : [],
+    error: body?.error || null,
+  };
+}
+
+export async function sendAdminTestEmail(
+  authedFetch: AuthedFetch,
+  to: string
+): Promise<{ ok: boolean; error?: string; providerMessageId?: string | null }> {
+  const resp = await authedFetch('/api/admin/email/test', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-NodeWarden-No-Retry': '1' },
+    body: JSON.stringify({ to }),
+  });
+  const body = await parseJson<{ ok?: boolean; error?: string; providerMessageId?: string | null }>(resp);
+  if (!resp.ok || !body?.ok) {
+    return { ok: false, error: body?.error || 'Email test failed' };
+  }
+  return { ok: true, providerMessageId: body?.providerMessageId || null };
+}
+
+export interface AdminEmailPreviewsResult {
+  ok: boolean;
+  to: string;
+  sent: number;
+  failed: number;
+  total: number;
+  errors: Array<{ name: string; error: string }>;
+}
+
+export async function sendAdminEmailPreviews(
+  authedFetch: AuthedFetch,
+  to: string
+): Promise<AdminEmailPreviewsResult> {
+  const resp = await authedFetch('/api/admin/email/previews', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-NodeWarden-No-Retry': '1' },
+    body: JSON.stringify({ to }),
+  });
+  const body = await parseJson<AdminEmailPreviewsResult>(resp);
+  if (!body) throw new Error('Email preview request failed');
+  return body;
+}

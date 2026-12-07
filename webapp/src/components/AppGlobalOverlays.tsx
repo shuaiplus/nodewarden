@@ -33,6 +33,8 @@ interface AppGlobalOverlaysProps {
   onConfirmTotp: () => void;
   onSelectTotpProvider: (providerType: number) => void;
   onCancelTotp: () => void;
+  onResendEmailTotp: () => void;
+  emailTotpSending: boolean;
   onUseRecoveryCode: () => void;
   totpSubmitting: boolean;
   disableTotpOpen: boolean;
@@ -44,10 +46,12 @@ interface AppGlobalOverlaysProps {
 }
 
 const TWO_FACTOR_PROVIDER_AUTHENTICATOR = 0;
+const TWO_FACTOR_PROVIDER_EMAIL = 1;
 const TWO_FACTOR_PROVIDER_YUBIKEY = 3;
 const TWO_FACTOR_PROVIDER_WEBAUTHN = 7;
 const TWO_FACTOR_PROVIDER_ORDER = [
   TWO_FACTOR_PROVIDER_WEBAUTHN,
+  TWO_FACTOR_PROVIDER_EMAIL,
   TWO_FACTOR_PROVIDER_YUBIKEY,
   TWO_FACTOR_PROVIDER_AUTHENTICATOR,
 ] as const;
@@ -59,6 +63,7 @@ function uniqueSupportedProviders(providerTypes: number[] | undefined): number[]
 
 function twoFactorProviderLabel(providerType: number): string {
   if (providerType === TWO_FACTOR_PROVIDER_WEBAUTHN) return t('txt_passkey');
+  if (providerType === TWO_FACTOR_PROVIDER_EMAIL) return t('txt_email_two_factor');
   if (providerType === TWO_FACTOR_PROVIDER_YUBIKEY) return t('txt_otp_from_yubikey');
   return t('txt_authenticator_app');
 }
@@ -73,6 +78,7 @@ export default function AppGlobalOverlays(props: AppGlobalOverlaysProps) {
   const alternateProviders = availableProviders.filter((provider) => provider !== props.pendingTotpProviderType);
   const isYubiKeyOtp = props.pendingTotpProviderType === TWO_FACTOR_PROVIDER_YUBIKEY;
   const isWebAuthn = props.pendingTotpProviderType === TWO_FACTOR_PROVIDER_WEBAUTHN;
+  const isEmailOtp = props.pendingTotpProviderType === TWO_FACTOR_PROVIDER_EMAIL;
   const requireMasterPassword = !!props.confirm?.requireMasterPassword;
 
   useEffect(() => {
@@ -127,7 +133,7 @@ export default function AppGlobalOverlays(props: AppGlobalOverlaysProps) {
             <span>{t('txt_passkey')}</span>
           </span>
         ) : t('txt_two_step_verification')}
-        message={isYubiKeyOtp ? t('txt_press_yubikey_to_authenticate') : isWebAuthn ? t('txt_use_passkey_to_complete_two_step_verification') : t('txt_password_is_already_verified')}
+        message={isYubiKeyOtp ? t('txt_press_yubikey_to_authenticate') : isWebAuthn ? t('txt_use_passkey_to_complete_two_step_verification') : isEmailOtp ? t('txt_email_two_factor_code_sent') : t('txt_password_is_already_verified')}
         confirmText={t('txt_verify')}
         hideCancel
         closeButton
@@ -171,6 +177,11 @@ export default function AppGlobalOverlays(props: AppGlobalOverlaysProps) {
                 )}
               </div>
             )}
+            {isEmailOtp && (
+              <button type="button" className="btn btn-secondary dialog-btn" disabled={props.totpSubmitting || props.emailTotpSending} onClick={props.onResendEmailTotp}>
+                {props.emailTotpSending ? t('txt_sending') : t('txt_email_two_factor_resend')}
+              </button>
+            )}
             <button type="button" className="btn btn-secondary dialog-btn" disabled={props.totpSubmitting} onClick={props.onUseRecoveryCode}>
               {t('txt_use_recovery_code')}
             </button>
@@ -181,7 +192,7 @@ export default function AppGlobalOverlays(props: AppGlobalOverlaysProps) {
           <p className="muted-inline settings-field-note">{t('txt_touch_your_passkey_when_prompted')}</p>
         ) : (
           <label className="field">
-            <span>{isYubiKeyOtp ? t('txt_otp_from_yubikey') : t('txt_totp_code')}</span>
+            <span>{isYubiKeyOtp ? t('txt_otp_from_yubikey') : isEmailOtp ? t('txt_email_two_factor_code') : t('txt_totp_code')}</span>
             <input className="input" type={isYubiKeyOtp ? 'password' : 'text'} value={props.totpCode} autoComplete="one-time-code" onInput={(e) => props.onTotpCodeChange((e.currentTarget as HTMLInputElement).value)} />
           </label>
         )}

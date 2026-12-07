@@ -30,6 +30,7 @@ import {
   sendPasswordLockedOAuthResponse,
   sendToAccessResponse,
   validatePublicSendAccess,
+  validateSendEmailOtp,
   verifySendPassword,
   verifySendPasswordHashB64,
 } from './sends-shared';
@@ -76,7 +77,7 @@ export async function handleAccessSend(request: Request, env: Env, accessId: str
     }
   }
 
-  const validation = await validatePublicSendAccess(send, body);
+  const validation = await validatePublicSendAccess(send, body, { env, request });
   if (!validation.ok) {
     if (validation.reason === 'invalid_password' && sendPasswordRateLimit && sendPasswordLimitIpKey) {
       const failed = await sendPasswordRateLimit.recordFailedLogin(sendPasswordLimitIpKey);
@@ -150,7 +151,7 @@ export async function handleAccessSendFile(
     }
   }
 
-  const validation = await validatePublicSendAccess(send, body);
+  const validation = await validatePublicSendAccess(send, body, { env, request });
   if (!validation.ok) {
     if (validation.reason === 'invalid_password' && sendPasswordRateLimit && sendPasswordLimitIpKey) {
       const failed = await sendPasswordRateLimit.recordFailedLogin(sendPasswordLimitIpKey);
@@ -328,7 +329,10 @@ export async function issueSendAccessToken(
   passwordHashB64?: string | null,
   password?: string | null,
   rateLimit?: RateLimitService,
-  clientIdentifier?: string
+  clientIdentifier?: string,
+  email?: string | null,
+  otp?: string | null,
+  request?: Request
 ): Promise<{ token: string } | { error: Response }> {
   const jwt = getSafeJwtSecret(env);
   if (!jwt.ok) {
@@ -356,21 +360,26 @@ export async function issueSendAccessToken(
   }
 
   if (hasEmailAuth(send)) {
-    const message = 'Email verification for this Send is not supported by this server.';
-    return {
-      error: jsonResponse(
-        {
-          error: 'invalid_grant',
-          error_description: message,
-          send_access_error_type: 'email_verification_not_supported',
-          ErrorModel: {
-            Message: message,
-            Object: 'error',
+    if (!request) {
+      return {
+        error: jsonResponse(
+          {
+            error: 'invalid_request',
+            error_description: 'Email verification requires a request context.',
+            send_access_error_type: 'email_and_otp_required',
+            ErrorModel: {
+              Message: 'Email verification requires a request context.',
+              Object: 'error',
+            },
           },
-        },
-        501
-      ),
-    };
+          400
+        ),
+      };
+    }
+    const emailError = await validateSendEmailOtp(send, { email, otp }, env, request);
+    if (emailError) {
+      return { error: emailError };
+    }
   }
 
   const sendPasswordLimitIpKey =

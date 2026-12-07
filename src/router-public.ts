@@ -18,7 +18,11 @@ import {
   handleRegister,
   handleGetPasswordHint,
   handleRecoverTwoFactor,
+  handleVerifyEmailToken,
+  handleDeleteAccountRecover,
+  handleDeleteAccountRecoverToken,
 } from './handlers/accounts';
+import { handleSendTwoFactorEmailLogin } from './handlers/two-factor-email';
 import {
   handleCreateAuthRequest,
   handleGetAuthRequestResponse,
@@ -434,10 +438,34 @@ export async function handlePublicRoute(
     return handleGetAccountPasskeyAssertionOptions(request, env);
   }
 
+  if ((path === '/api/accounts/verify-email-token' || path === '/accounts/verify-email-token') && method === 'POST') {
+    const blocked = await enforcePublicRateLimit('public-sensitive', LIMITS.rateLimit.sensitivePublicRequestsPerMinute);
+    if (blocked) return blocked;
+    return handleVerifyEmailToken(request, env);
+  }
+
+  if ((path === '/api/two-factor/send-email-login' || path === '/two-factor/send-email-login') && method === 'POST') {
+    const blocked = await enforcePublicRateLimit('public-sensitive', LIMITS.rateLimit.sensitivePublicRequestsPerMinute);
+    if (blocked) return blocked;
+    return handleSendTwoFactorEmailLogin(request, env);
+  }
+
   if ((path === '/identity/accounts/recover-2fa' || path === '/api/accounts/recover-2fa') && method === 'POST') {
     const blocked = await enforcePublicRateLimit('public-sensitive', LIMITS.rateLimit.sensitivePublicRequestsPerMinute);
     if (blocked) return blocked;
     return handleRecoverTwoFactor(request, env);
+  }
+
+  if ((path === '/api/accounts/delete-recover' || path === '/accounts/delete-recover') && method === 'POST') {
+    const blocked = await enforcePublicRateLimit('public-sensitive', LIMITS.rateLimit.sensitivePublicRequestsPerMinute);
+    if (blocked) return blocked;
+    return handleDeleteAccountRecover(request, env);
+  }
+
+  if ((path === '/api/accounts/delete-recover-token' || path === '/accounts/delete-recover-token') && method === 'POST') {
+    const blocked = await enforcePublicRateLimit('public-sensitive', LIMITS.rateLimit.sensitivePublicRequestsPerMinute);
+    if (blocked) return blocked;
+    return handleDeleteAccountRecoverToken(request, env);
   }
 
   const publicMailBackedPaths = new Set([
@@ -452,10 +480,6 @@ export async function handlePublicRoute(
     '/api/accounts/register/finish',
     '/accounts/register/finish',
     '/identity/accounts/register/finish',
-    '/api/accounts/verify-email-token',
-    '/accounts/verify-email-token',
-    '/api/two-factor/send-email-login',
-    '/two-factor/send-email-login',
   ]);
   if (publicMailBackedPaths.has(path) && method === 'POST') {
     const blocked = await enforcePublicRateLimit('public-sensitive', LIMITS.rateLimit.sensitivePublicRequestsPerMinute);
@@ -466,12 +490,9 @@ export async function handlePublicRoute(
   if (path === '/api/accounts/password-hint' && method === 'POST') {
     const blocked = await enforcePublicRateLimit('public-sensitive', LIMITS.rateLimit.sensitivePublicRequestsPerMinute);
     if (blocked) return blocked;
-    if (!isSameOriginWriteRequest(request)) {
-      return new Response(JSON.stringify({ error: 'Forbidden origin' }), {
-        status: 403,
-        headers: { 'Content-Type': 'application/json' },
-      });
-    }
+    // No same-origin gate: official Bitwarden clients (browser extension,
+    // mobile, desktop) request the hint from their own origin. Rate limiting
+    // is the guard, matching Vaultwarden.
     return handleGetPasswordHint(request, env);
   }
 

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { Clipboard, Download, Eye, Lock } from 'lucide-preact';
+import { Clipboard, Download, Eye, Lock, Mail } from 'lucide-preact';
 import { accessPublicSend, accessPublicSendFile, decryptPublicSend, decryptPublicSendFileBytes } from '@/lib/api/send';
 import { copyTextToClipboard } from '@/lib/clipboard';
 import { toBufferSource } from '@/lib/crypto';
@@ -98,6 +98,10 @@ export default function PublicSendPage(props: PublicSendPageProps) {
   const [loading, setLoading] = useState(!IS_DEMO_MODE);
   const [password, setPassword] = useState('');
   const [needPassword, setNeedPassword] = useState(false);
+  const [email, setEmail] = useState('');
+  const [otp, setOtp] = useState('');
+  const [needEmail, setNeedEmail] = useState(false);
+  const [needOtp, setNeedOtp] = useState(false);
   const [error, setError] = useState('');
   const [notFound, setNotFound] = useState(IS_DEMO_MODE && !initialDemoSend);
   const [sendData, setSendData] = useState<PublicSendData | null>(initialDemoSend);
@@ -106,7 +110,7 @@ export default function PublicSendPage(props: PublicSendPageProps) {
   const loadRequestRef = useRef(0);
   const loadAbortRef = useRef<AbortController | null>(null);
 
-  async function loadSend(pass?: string): Promise<void> {
+  async function loadSend(pass?: string, emailArg?: string, otpArg?: string): Promise<void> {
     loadAbortRef.current?.abort();
     const controller = new AbortController();
     const requestId = loadRequestRef.current + 1;
@@ -133,7 +137,11 @@ export default function PublicSendPage(props: PublicSendPageProps) {
         setSendData(null);
         return;
       }
-      const data = await accessPublicSend(props.accessId, props.keyPart, pass, { signal: controller.signal });
+      const data = await accessPublicSend(props.accessId, props.keyPart, pass, {
+        signal: controller.signal,
+        email: emailArg ?? email,
+        otp: otpArg ?? otp,
+      });
       if (controller.signal.aborted || requestId !== loadRequestRef.current) return;
       if (!props.keyPart) {
         setError(t('txt_this_link_is_missing_decryption_key'));
@@ -146,10 +154,27 @@ export default function PublicSendPage(props: PublicSendPageProps) {
       if (!parsed) throw new Error(t('txt_send_unavailable'));
       setSendData(parsed);
       setNeedPassword(false);
+      setNeedEmail(false);
+      setNeedOtp(false);
     } catch (e) {
       if (controller.signal.aborted || requestId !== loadRequestRef.current) return;
-      const err = e as Error & { status?: number };
-      if (err.status === 401) {
+      const err = e as Error & { status?: number; sendAccessErrorType?: string };
+      if (err.sendAccessErrorType === 'email_required') {
+        setNeedEmail(true);
+        setNeedOtp(false);
+        setError(t('txt_send_email_required'));
+        setSendData(null);
+      } else if (err.sendAccessErrorType === 'email_and_otp_required') {
+        setNeedEmail(false);
+        setNeedOtp(true);
+        setError(t('txt_send_email_code_required'));
+        setSendData(null);
+      } else if (err.sendAccessErrorType === 'email_send_failed') {
+        setNeedEmail(false);
+        setNeedOtp(true);
+        setError(err.message || t('txt_send_email_failed'));
+        setSendData(null);
+      } else if (err.status === 401) {
         setNeedPassword(true);
         setError(t('txt_this_send_is_password_protected'));
       } else if (err.status === 404) {
@@ -178,7 +203,7 @@ export default function PublicSendPage(props: PublicSendPageProps) {
         downloadBytesAsFile(bytes, sendData.decFileName || sendData.file?.fileName || 'nodewarden-demo-send.txt', 'application/octet-stream');
         return;
       }
-      const url = await accessPublicSendFile(sendData.id, sendData.file.id, props.keyPart, password || undefined);
+      const url = await accessPublicSendFile(sendData.id, sendData.file.id, props.keyPart, password || undefined, email || null, otp || null);
       const resp = await fetch(url);
       if (!resp.ok) throw new Error(t('txt_download_failed'));
       const encryptedBytes = await readResponseBytesWithProgress(resp, (progress) => setDownloadPercent(progress.percent));
@@ -235,6 +260,55 @@ export default function PublicSendPage(props: PublicSendPageProps) {
         eyebrow={sendData ? t('txt_nodewarden_send') : undefined}
       >
         {loading && <p className="muted">{t('txt_loading')}</p>}
+
+        {!loading && (needEmail || needOtp) && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (needOtp) {
+                void loadSend(undefined, email, otp);
+              } else {
+                void loadSend(undefined, email, undefined);
+              }
+            }}
+          >
+            {needEmail && (
+              <label className="field">
+                <span>{t('txt_send_email_address')}</span>
+                <input
+                  className="input"
+                  type="email"
+                  value={email}
+                  autoComplete="email"
+                  onInput={(e) => setEmail((e.currentTarget as HTMLInputElement).value)}
+                />
+              </label>
+            )}
+            {needOtp && (
+              <>
+                <p className="muted">{t('txt_send_email_code_sent_to', { email })}</p>
+                <label className="field">
+                  <span>{t('txt_send_email_code')}</span>
+                  <input
+                    className="input"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    value={otp}
+                    onInput={(e) => setOtp((e.currentTarget as HTMLInputElement).value)}
+                  />
+                </label>
+              </>
+            )}
+            <button type="submit" className="btn btn-primary full" disabled={busy || (needOtp ? !otp.trim() : !email.trim())}>
+              <Mail size={14} className="btn-icon" /> {needOtp ? t('txt_send_verify_email') : t('txt_send_send_code')}
+            </button>
+            {needOtp && (
+              <button type="button" className="btn btn-secondary full" disabled={busy} onClick={() => void loadSend(undefined, email, '')}>
+                {t('txt_email_two_factor_resend')}
+              </button>
+            )}
+          </form>
+        )}
 
         {!loading && needPassword && (
           <form

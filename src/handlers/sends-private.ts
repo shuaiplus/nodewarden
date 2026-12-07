@@ -34,8 +34,7 @@ import {
   validateDeletionDate,
 } from './sends-shared';
 import { auditRequestMetadata, writeAuditEvent } from '../services/audit-events';
-
-const SEND_EMAIL_AUTH_UNSUPPORTED_MESSAGE = 'Send email verification is not supported by this server.';
+import { isMailConfigured } from '../services/mail/config';
 
 async function writeSendAudit(
   storage: StorageService,
@@ -218,16 +217,20 @@ export async function handleCreateSend(request: Request, env: Env, userId: strin
   if (authTypeRaw.present && requestedAuthType === null) {
     return errorResponse('Invalid authType', 400);
   }
-  if (requestedAuthType === SendAuthType.Email) {
-    return errorResponse(SEND_EMAIL_AUTH_UNSUPPORTED_MESSAGE, 501);
-  }
-
   const normalizedEmails = normalizeEmails(emailsRaw.value);
   if (emailsRaw.present && emailsRaw.value !== null && normalizedEmails === null) {
     return errorResponse('Invalid emails', 400);
   }
-  if (normalizedEmails) {
-    return errorResponse(SEND_EMAIL_AUTH_UNSUPPORTED_MESSAGE, 501);
+
+  let authType = requestedAuthType ?? SendAuthType.None;
+  if (normalizedEmails) authType = SendAuthType.Email;
+  if (authType === SendAuthType.Email) {
+    if (!normalizedEmails) {
+      return errorResponse('At least one email address is required for email auth', 400);
+    }
+    if (!isMailConfigured(env)) {
+      return errorResponse('Send email verification is not configured on this server.', 400);
+    }
   }
 
   const now = new Date().toISOString();
@@ -242,8 +245,8 @@ export async function handleCreateSend(request: Request, env: Env, userId: strin
     passwordHash: null,
     passwordSalt: null,
     passwordIterations: null,
-    authType: requestedAuthType ?? SendAuthType.None,
-    emails: normalizedEmails,
+    authType,
+    emails: authType === SendAuthType.Email ? normalizedEmails : null,
     maxAccessCount: maxAccess.value,
     accessCount: 0,
     disabled: typeof disabledRaw.value === 'boolean' ? disabledRaw.value : false,
@@ -254,14 +257,10 @@ export async function handleCreateSend(request: Request, env: Env, userId: strin
     deletionDate: deletionDate.toISOString(),
   };
 
-  if (typeof passwordRaw.value === 'string' && passwordRaw.value.length > 0) {
+  if (send.authType !== SendAuthType.Email && typeof passwordRaw.value === 'string' && passwordRaw.value.length > 0) {
     await setSendPassword(send, passwordRaw.value);
-  } else if (send.authType === SendAuthType.Password) {
+  } else if (send.authType === SendAuthType.Password && !send.passwordHash) {
     return errorResponse('Password is required for password auth', 400);
-  }
-
-  if (send.authType !== SendAuthType.Email) {
-    send.emails = null;
   }
 
   await storage.saveSend(send);
@@ -348,16 +347,20 @@ export async function handleCreateFileSendV2(request: Request, env: Env, userId:
   if (authTypeRaw.present && requestedAuthType === null) {
     return errorResponse('Invalid authType', 400);
   }
-  if (requestedAuthType === SendAuthType.Email) {
-    return errorResponse(SEND_EMAIL_AUTH_UNSUPPORTED_MESSAGE, 501);
-  }
-
   const normalizedEmails = normalizeEmails(emailsRaw.value);
   if (emailsRaw.present && emailsRaw.value !== null && normalizedEmails === null) {
     return errorResponse('Invalid emails', 400);
   }
-  if (normalizedEmails) {
-    return errorResponse(SEND_EMAIL_AUTH_UNSUPPORTED_MESSAGE, 501);
+
+  let authType = requestedAuthType ?? SendAuthType.None;
+  if (normalizedEmails) authType = SendAuthType.Email;
+  if (authType === SendAuthType.Email) {
+    if (!normalizedEmails) {
+      return errorResponse('At least one email address is required for email auth', 400);
+    }
+    if (!isMailConfigured(env)) {
+      return errorResponse('Send email verification is not configured on this server.', 400);
+    }
   }
 
   const now = new Date().toISOString();
@@ -372,8 +375,8 @@ export async function handleCreateFileSendV2(request: Request, env: Env, userId:
     passwordHash: null,
     passwordSalt: null,
     passwordIterations: null,
-    authType: requestedAuthType ?? SendAuthType.None,
-    emails: normalizedEmails,
+    authType,
+    emails: authType === SendAuthType.Email ? normalizedEmails : null,
     maxAccessCount: maxAccess.value,
     accessCount: 0,
     disabled: typeof disabledRaw.value === 'boolean' ? disabledRaw.value : false,
@@ -384,14 +387,10 @@ export async function handleCreateFileSendV2(request: Request, env: Env, userId:
     deletionDate: deletionDate.toISOString(),
   };
 
-  if (typeof passwordRaw.value === 'string' && passwordRaw.value.length > 0) {
+  if (send.authType !== SendAuthType.Email && typeof passwordRaw.value === 'string' && passwordRaw.value.length > 0) {
     await setSendPassword(send, passwordRaw.value);
-  } else if (send.authType === SendAuthType.Password) {
+  } else if (send.authType === SendAuthType.Password && !send.passwordHash) {
     return errorResponse('Password is required for password auth', 400);
-  }
-
-  if (send.authType !== SendAuthType.Email) {
-    send.emails = null;
   }
 
   await storage.saveSend(send);
@@ -612,11 +611,8 @@ export async function handleUpdateSend(request: Request, env: Env, userId: strin
     if (parsedAuthType === null) {
       return errorResponse('Invalid authType', 400);
     }
-    if (parsedAuthType === SendAuthType.Email) {
-      return errorResponse(SEND_EMAIL_AUTH_UNSUPPORTED_MESSAGE, 501);
-    }
     send.authType = parsedAuthType;
-    send.emails = null;
+    if (parsedAuthType !== SendAuthType.Email) send.emails = null;
   }
 
   const emailsRaw = getAliasedProp(body, ['emails', 'Emails']);
@@ -624,9 +620,6 @@ export async function handleUpdateSend(request: Request, env: Env, userId: strin
     const normalizedEmails = normalizeEmails(emailsRaw.value);
     if (emailsRaw.value !== null && normalizedEmails === null) {
       return errorResponse('Invalid emails', 400);
-    }
-    if (normalizedEmails) {
-      return errorResponse(SEND_EMAIL_AUTH_UNSUPPORTED_MESSAGE, 501);
     }
     send.emails = normalizedEmails;
     if (send.emails) {
@@ -636,8 +629,25 @@ export async function handleUpdateSend(request: Request, env: Env, userId: strin
     }
   }
 
+  if (authTypeRaw.present || emailsRaw.present) {
+    await storage.deleteSendsOtpBySendId(send.id);
+    send.emails = send.authType === SendAuthType.Email ? send.emails : null;
+  }
+
+  if (send.authType === SendAuthType.Email) {
+    if (!send.emails) {
+      return errorResponse('At least one email address is required for email auth', 400);
+    }
+    if (!isMailConfigured(env)) {
+      return errorResponse('Send email verification is not configured on this server.', 400);
+    }
+    send.passwordHash = null;
+    send.passwordSalt = null;
+    send.passwordIterations = null;
+  }
+
   const passwordRaw = getAliasedProp(body, ['password', 'Password']);
-  if (passwordRaw.present && typeof passwordRaw.value === 'string') {
+  if (send.authType !== SendAuthType.Email && passwordRaw.present && typeof passwordRaw.value === 'string') {
     await setSendPassword(send, passwordRaw.value);
   }
 
@@ -669,6 +679,7 @@ export async function handleDeleteSend(request: Request, env: Env, userId: strin
     }
   }
 
+  await storage.deleteSendsOtpBySendId(sendId);
   await storage.deleteSend(sendId, userId);
   const revisionDate = await storage.updateRevisionDate(userId);
   notifyVaultSyncForRequest(request, env, userId, revisionDate);
@@ -705,6 +716,9 @@ export async function handleBulkDeleteSends(request: Request, env: Env, userId: 
     }
   }
 
+  for (const send of sends) {
+    await storage.deleteSendsOtpBySendId(send.id);
+  }
   const revisionDate = await storage.bulkDeleteSends(body.ids, userId);
   if (revisionDate) {
     notifyVaultSyncForRequest(request, env, userId, revisionDate);
@@ -751,6 +765,7 @@ export async function handleRemoveSendAuth(request: Request, env: Env, userId: s
   send.authType = SendAuthType.None;
   send.emails = null;
   send.updatedAt = new Date().toISOString();
+  await storage.deleteSendsOtpBySendId(send.id);
   await storage.saveSend(send);
   const revisionDate = await storage.updateRevisionDate(userId);
   notifyVaultSyncForRequest(request, env, userId, revisionDate);

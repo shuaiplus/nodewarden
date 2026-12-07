@@ -51,6 +51,8 @@ function buildDefaultDraft(): SendDraft {
     maxAccessCount: '',
     password: '',
     hasPassword: false,
+    authType: 2,
+    emails: '',
     disabled: false,
   };
 }
@@ -68,6 +70,8 @@ function draftFromSend(send: Send): SendDraft {
     maxAccessCount: send.maxAccessCount !== null && send.maxAccessCount !== undefined ? String(send.maxAccessCount) : '',
     password: '',
     hasPassword: !!send.password,
+    authType: (Number(send.authType ?? (send.password ? 1 : 2)) as 0 | 1 | 2),
+    emails: send.emails || '',
     disabled: !!send.disabled,
   };
 }
@@ -189,6 +193,15 @@ export default function SendsPage(props: SendsPageProps) {
     }
     if (draft.type === 'file' && isCreating && !draft.file) {
       props.onNotify('error', t('txt_please_select_a_file'));
+      return;
+    }
+    const authType = draft.authType ?? 2;
+    if (authType === 1 && !draft.hasPassword && !draft.password.trim()) {
+      props.onNotify('error', t('txt_password_required_for_send'));
+      return;
+    }
+    if (authType === 0 && !String(draft.emails || '').trim()) {
+      props.onNotify('error', t('txt_send_emails_required'));
       return;
     }
     setBusy(true);
@@ -479,6 +492,48 @@ export default function SendsPage(props: SendsPageProps) {
                 <span>{t('txt_max_access_count')}</span>
                 <input className="input" value={draft.maxAccessCount} onInput={(e) => setDraft({ ...draft, maxAccessCount: (e.currentTarget as HTMLInputElement).value })} />
               </label>
+              <label className="field field-span-2">
+                <span>{t('txt_send_verification')}</span>
+                <div className="send-options">
+                  <label>
+                    <input
+                      type="radio"
+                      checked={(draft.authType ?? 2) === 2}
+                      onInput={() => setDraft({ ...draft, authType: 2, password: '', emails: '' })}
+                    />
+                    {t('txt_send_auth_none')}
+                  </label>
+                  <label>
+                    <input
+                      type="radio"
+                      checked={(draft.authType ?? 2) === 1}
+                      onInput={() => setDraft({ ...draft, authType: 1, emails: '' })}
+                    />
+                    {t('txt_password')}
+                  </label>
+                  <label>
+                    <input
+                      type="radio"
+                      checked={(draft.authType ?? 2) === 0}
+                      onInput={() => setDraft({ ...draft, authType: 0, password: '' })}
+                    />
+                    {t('txt_send_email_verification')}
+                  </label>
+                </div>
+              </label>
+              {(draft.authType ?? 2) === 0 && (
+                <label className="field field-span-2">
+                  <span>{t('txt_send_emails')}</span>
+                  <input
+                    className="input"
+                    value={draft.emails || ''}
+                    placeholder="recipient@example.com, another@example.com"
+                    onInput={(e) => setDraft({ ...draft, emails: (e.currentTarget as HTMLInputElement).value })}
+                  />
+                  <div className="field-help">{t('txt_send_emails_help')}</div>
+                </label>
+              )}
+              {(draft.authType ?? 2) === 1 && (
               <label className="field">
                 <span>{t('txt_password')}</span>
                 {draft.hasPassword ? (
@@ -499,6 +554,7 @@ export default function SendsPage(props: SendsPageProps) {
                   </div>
                 )}
               </label>
+              )}
               <label className="field field-span-2">
                 <span>{t('txt_notes')}</span>
                 <textarea className="input textarea" rows={5} value={draft.notes} onInput={(e) => setDraft({ ...draft, notes: (e.currentTarget as HTMLTextAreaElement).value })} />

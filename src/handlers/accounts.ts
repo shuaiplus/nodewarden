@@ -17,12 +17,38 @@ import {
   initializeYubicoCredentialsOnce,
   replaceYubicoCredentials,
 } from '../services/yubico-config';
+import {
+  isEmail2faEnabled,
+  isMailConfigured,
+  isPasswordHintsAllowed,
+  isShowPasswordHint,
+  isSignupsVerifyEnabled,
+  clientIpFromRequest,
+  generateEmailCode,
+  getEmailTokenSize,
+  hashEmailCode,
+  queueMail,
+  sendChangeEmailCodeEmail,
+  sendChangeEmailExistingEmail,
+  sendDeleteAccountEmail,
+  sendPasswordHintEmail,
+  sendRecoverTwoFactorEmail,
+  sendVerifyEmailEmail,
+  sendWelcomeEmail,
+  sendWelcomeMustVerifyEmail,
+  verifyEmailCodeHash,
+  verifyEmailLinkToken,
+} from '../services/mail';
+import { isValidEmailAddress } from '../services/mail/mime';
+import { deleteUserCompletely } from '../services/user-deletion';
 
 const TWO_FACTOR_PROVIDER_AUTHENTICATOR = 0;
+const TWO_FACTOR_PROVIDER_EMAIL = 1;
 const TWO_FACTOR_PROVIDER_YUBIKEY = 3;
 const TWO_FACTOR_PROVIDER_WEBAUTHN = 7;
 const TOTP_USER_VERIFICATION_TOKEN_TTL_MS = 10 * 60 * 1000;
 const TOTP_BASE32_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+const CHANGE_EMAIL_CODE_SCOPE = 'change-email';
 
 // CONTRACT:
 // users.master_password_hash is server-side login verification only. It does
@@ -214,7 +240,10 @@ async function readRequestBody(request: Request): Promise<Record<string, unknown
     const formData = await request.formData();
     return Object.fromEntries(formData.entries()) as Record<string, unknown>;
   }
-  return await request.json();
+  const parsed = await request.json();
+  // A valid-JSON body of `null`/array/primitive must not reach callers as a
+  // non-object: readBodyString() would dereference it and 500 the route.
+  return isRecord(parsed) ? parsed : {};
 }
 
 function masterPasswordPolicyResponse(): Record<string, unknown> {
@@ -244,6 +273,18 @@ function keysResponse(user: User): Record<string, unknown> {
     accountKeys,
     object: 'keys',
   };
+}
+
+
+function queueRegistrationEmail(env: Env, request: Request, user: User): void {
+  if (user.emailVerificationRequired) {
+    queueMail(
+      sendWelcomeMustVerifyEmail(env, { to: user.email, userId: user.id, request }),
+      'welcome verification email'
+    );
+  } else {
+    queueMail(sendWelcomeEmail(env, { to: user.email, userId: user.id, request }), 'welcome email');
+  }
 }
 
 // POST /api/accounts/register
@@ -317,6 +358,7 @@ export async function handleRegister(request: Request, env: Env): Promise<Respon
   const now = new Date().toISOString();
   const auth = new AuthService(env);
   const serverHash = await auth.hashPasswordServer(masterPasswordHash);
+  const emailVerificationRequired = isSignupsVerifyEnabled(env);
 
   const user: User = {
     id: generateUUID(),
@@ -346,6 +388,8 @@ export async function handleRegister(request: Request, env: Env): Promise<Respon
     // Bitwarden creates a readable personal API key with the account. It is
     // returned only after fresh user verification and is excluded from backups.
     apiKey: randomStringAlphanum(LIMITS.auth.clientSecretLength),
+    emailVerifiedAt: emailVerificationRequired ? null : now,
+    emailVerificationRequired,
     createdAt: now,
     updatedAt: now,
   };
@@ -358,6 +402,7 @@ export async function handleRegister(request: Request, env: Env): Promise<Respon
       return errorResponse('Registration is temporarily unavailable, retry once', 409);
     }
     await storage.setRegistered();
+    queueRegistrationEmail(env, request, user);
     await writeAuditEvent(storage, {
       actorUserId: user.id,
       action: 'user.register.first_admin',
@@ -367,7 +412,7 @@ export async function handleRegister(request: Request, env: Env): Promise<Respon
       level: 'security',
       metadata: { email: user.email, ...auditRequestMetadata(request) },
     });
-    return jsonResponse({ success: true, role: user.role }, 200);
+    return jsonResponse({ success: true, role: user.role, emailVerificationRequired: user.emailVerificationRequired }, 200);
   }
 
   if (!inviteCode) {
@@ -411,7 +456,8 @@ export async function handleRegister(request: Request, env: Env): Promise<Respon
     metadata: { email: user.email, inviteCode, ...auditRequestMetadata(request) },
   });
 
-  return jsonResponse({ success: true, role: user.role }, 200);
+  queueRegistrationEmail(env, request, user);
+  return jsonResponse({ success: true, role: user.role, emailVerificationRequired: user.emailVerificationRequired }, 200);
 }
 
 // POST /api/accounts/password-hint
@@ -479,12 +525,46 @@ export async function handleGetPasswordHint(request: Request, env: Env): Promise
     );
   }
 
+  if (!isPasswordHintsAllowed(env)) {
+    return errorResponse('This server is not configured to provide password hints.', 400);
+  }
+
   const user = await storage.getUser(email);
-  const hint = user?.status === 'active' ? normalizeMasterPasswordHint(user.masterPasswordHint) : null;
+  const activeUser = user?.status === 'active' ? user : null;
+
+  if (isMailConfigured(env)) {
+    if (!activeUser) {
+      // Match the approximate work done when a hint email is sent so an unknown
+      // address does not stand out through response timing.
+      const delayMs = 900 + Math.floor(Math.random() * 200);
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+      return jsonResponse({ object: 'passwordHint', emailSent: true });
+    }
+
+    try {
+      await sendPasswordHintEmail(env, {
+        to: activeUser.email,
+        hint: normalizeMasterPasswordHint(activeUser.masterPasswordHint),
+        request,
+      });
+    } catch (error) {
+      console.error('Failed to send password hint email:', error);
+      return errorResponse('Could not send the password hint email. Contact the server administrator.', 502);
+    }
+
+    return jsonResponse({ object: 'passwordHint', emailSent: true });
+  }
+
+  if (!isShowPasswordHint(env)) {
+    return errorResponse('This server is not configured to provide password hints.', 400);
+  }
+
+  const hint = normalizeMasterPasswordHint(activeUser?.masterPasswordHint);
   return jsonResponse({
     object: 'passwordHint',
     hasHint: !!hint,
     masterPasswordHint: hint,
+    emailSent: false,
   });
 }
 
@@ -494,7 +574,8 @@ export async function handleGetProfile(request: Request, env: Env, userId: strin
   const storage = new StorageService(env.DB);
   const user = await storage.getUserById(userId);
   if (!user) return errorResponse('User not found', 404);
-  return jsonResponse(buildProfileResponse(user, env));
+  const emailTwoFactor = await storage.getEmailTwoFactor(user.id);
+  return jsonResponse(buildProfileResponse(user, env, { emailTwoFactorEnabled: !!emailTwoFactor?.enabled && isEmail2faEnabled(env) }));
 }
 
 // PUT /api/accounts/profile
@@ -533,7 +614,8 @@ export async function handleUpdateProfile(request: Request, env: Env, userId: st
     },
   });
 
-  return jsonResponse(buildProfileResponse(user, env));
+  const emailTwoFactor = await storage.getEmailTwoFactor(user.id);
+  return jsonResponse(buildProfileResponse(user, env, { emailTwoFactorEnabled: !!emailTwoFactor?.enabled && isEmail2faEnabled(env) }));
 }
 
 // PUT/POST /api/accounts/verify-devices
@@ -878,7 +960,11 @@ export async function handleGetTwoFactorProviders(request: Request, env: Env, us
   const data = [];
   if (isTotpEnabled(user.totpSecret)) data.push(twoFactorProviderResponse(TWO_FACTOR_PROVIDER_AUTHENTICATOR, true));
   if (isYubiKeyEnabled(user)) data.push(twoFactorProviderResponse(TWO_FACTOR_PROVIDER_YUBIKEY, true));
-  const webAuthnCredentials = await storage.getAccountPasskeyCredentialsByUserId(user.id, 'twoFactor');
+  const [webAuthnCredentials, emailTwoFactor] = await Promise.all([
+    storage.getAccountPasskeyCredentialsByUserId(user.id, 'twoFactor'),
+    storage.getEmailTwoFactor(user.id),
+  ]);
+  if (emailTwoFactor?.enabled && isEmail2faEnabled(env)) data.push(twoFactorProviderResponse(TWO_FACTOR_PROVIDER_EMAIL, true));
   if (webAuthnCredentials.length > 0) data.push(twoFactorProviderResponse(TWO_FACTOR_PROVIDER_WEBAUTHN, true));
 
   return jsonResponse({
@@ -1223,7 +1309,7 @@ export async function handleDisableTwoFactorProvider(request: Request, env: Env,
 
   const typeRaw = body.type ?? body.Type ?? TWO_FACTOR_PROVIDER_AUTHENTICATOR;
   const type = typeof typeRaw === 'number' ? typeRaw : Number.parseInt(String(typeRaw), 10);
-  if (![TWO_FACTOR_PROVIDER_AUTHENTICATOR, TWO_FACTOR_PROVIDER_YUBIKEY, TWO_FACTOR_PROVIDER_WEBAUTHN].includes(type)) {
+  if (![TWO_FACTOR_PROVIDER_AUTHENTICATOR, TWO_FACTOR_PROVIDER_EMAIL, TWO_FACTOR_PROVIDER_YUBIKEY, TWO_FACTOR_PROVIDER_WEBAUTHN].includes(type)) {
     return errorResponse('Two-factor provider is not supported by this server.', 400);
   }
 
@@ -1233,6 +1319,8 @@ export async function handleDisableTwoFactorProvider(request: Request, env: Env,
 
   if (type === TWO_FACTOR_PROVIDER_AUTHENTICATOR) {
     user.totpSecret = null;
+  } else if (type === TWO_FACTOR_PROVIDER_EMAIL) {
+    await storage.deleteEmailTwoFactor(user.id);
   } else if (type === TWO_FACTOR_PROVIDER_YUBIKEY) {
     user.yubikeyKey1 = null;
     user.yubikeyKey2 = null;
@@ -1254,9 +1342,11 @@ export async function handleDisableTwoFactorProvider(request: Request, env: Env,
     actorUserId: user.id,
     action: type === TWO_FACTOR_PROVIDER_AUTHENTICATOR
       ? 'account.totp.disable'
-      : type === TWO_FACTOR_PROVIDER_YUBIKEY
-        ? 'account.yubikey.disable'
-        : 'account.webauthn_2fa.disable',
+      : type === TWO_FACTOR_PROVIDER_EMAIL
+        ? 'account.two_factor.email.disable'
+        : type === TWO_FACTOR_PROVIDER_YUBIKEY
+          ? 'account.yubikey.disable'
+          : 'account.webauthn_2fa.disable',
     category: 'security',
     level: 'security',
     targetType: 'user',
@@ -1475,6 +1565,12 @@ export async function handleRecoverTwoFactor(request: Request, env: Env): Promis
   await storage.deleteRefreshTokensByUserId(user.id);
   AuthService.invalidateUserCache(user.id);
   await rateLimit.clearLoginAttempts(recoverLimitKey);
+  if (isMailConfigured(env)) {
+    queueMail(
+      sendRecoverTwoFactorEmail(env, { to: user.email, ip: clientIpFromRequest(request), request }),
+      'two-step recovery email'
+    );
+  }
   await safeWriteAuditEvent(env, {
     actorUserId: user.id,
     action: 'account.totp.recover',
@@ -1491,6 +1587,282 @@ export async function handleRecoverTwoFactor(request: Request, env: Env): Promis
     newRecoveryCode: user.totpRecoveryCode,
     object: 'twoFactorRecovery',
   });
+}
+
+
+// POST /api/accounts/verify-email
+export async function handleSendVerifyEmail(request: Request, env: Env, userId: string): Promise<Response> {
+  const storage = new StorageService(env.DB);
+  const user = await storage.getUserById(userId);
+  if (!user) return errorResponse('User not found', 404);
+  if (!isMailConfigured(env)) {
+    return errorResponse('Email delivery is not configured on this server.', 400);
+  }
+
+  try {
+    await sendVerifyEmailEmail(env, { to: user.email, userId: user.id, request });
+  } catch (error) {
+    console.error('Failed to send verification email:', error);
+    return errorResponse('Could not send the verification email. Contact the server administrator.', 502);
+  }
+
+  return new Response(null, { status: 200 });
+}
+
+// POST /api/accounts/verify-email-token
+export async function handleVerifyEmailToken(request: Request, env: Env): Promise<Response> {
+  const storage = new StorageService(env.DB);
+
+  let body: Record<string, unknown>;
+  try {
+    body = await readRequestBody(request);
+  } catch {
+    return errorResponse('Invalid JSON', 400);
+  }
+
+  const userId = readBodyString(body, ['userId', 'UserId']).trim();
+  const token = readBodyString(body, ['token', 'Token']).trim();
+  if (!userId || !token) {
+    return errorResponse('userId and token are required', 400);
+  }
+
+  const claims = await verifyEmailLinkToken(env, token, 'verify-email');
+  if (!claims || claims.sub !== userId) {
+    return errorResponse('Invalid or expired verification token.', 400);
+  }
+
+  const user = await storage.getUserById(userId);
+  if (!user) return errorResponse('User not found', 404);
+  if (claims.email && claims.email.toLowerCase() !== user.email.toLowerCase()) {
+    return errorResponse('Invalid verification token.', 400);
+  }
+
+  await storage.setUserEmailVerified(user.id, new Date().toISOString());
+  AuthService.invalidateUserCache(user.id);
+
+  await writeAuditEvent(storage, {
+    actorUserId: user.id,
+    action: 'account.email.verify',
+    category: 'security',
+    level: 'info',
+    targetType: 'user',
+    targetId: user.id,
+    metadata: { email: user.email, ...auditRequestMetadata(request) },
+  });
+
+  return jsonResponse({ object: 'verifyEmail', verified: true });
+}
+
+// POST /api/accounts/email-token
+// Step 1 of a change-email request: verify the master password and email a
+// one-time code to the requested new address. The address is only swapped by
+// handleChangeEmail after the code is confirmed.
+export async function handleChangeEmailToken(request: Request, env: Env, userId: string): Promise<Response> {
+  const storage = new StorageService(env.DB);
+  const user = await storage.getUserById(userId);
+  if (!user) return errorResponse('User not found', 404);
+
+  let body: Record<string, unknown>;
+  try {
+    body = await readRequestBody(request);
+  } catch {
+    return errorResponse('Invalid JSON', 400);
+  }
+
+  const masterPasswordHash = readBodyString(body, ['masterPasswordHash', 'MasterPasswordHash']).trim();
+  const newEmail = readBodyString(body, ['newEmail', 'NewEmail']).trim().toLowerCase();
+  if (!masterPasswordHash || !newEmail) {
+    return errorResponse('masterPasswordHash and newEmail are required', 400);
+  }
+  if (!isValidEmailAddress(newEmail)) {
+    return errorResponse('Invalid email address', 400);
+  }
+  if (!isMailConfigured(env)) {
+    return errorResponse('Email change is not allowed.', 400);
+  }
+
+  const auth = new AuthService(env);
+  if (!(await auth.verifyPassword(masterPasswordHash, user.masterPasswordHash, user.email))) {
+    return errorResponse('Invalid password', 400);
+  }
+
+  // Never send a change code to an address that is already registered; tell the
+  // existing holder instead and refuse.
+  if (await storage.getUser(newEmail)) {
+    queueMail(
+      sendChangeEmailExistingEmail(env, {
+        to: newEmail,
+        existingAddress: newEmail,
+        actingAddress: user.email,
+        request,
+      }),
+      'change email existing'
+    );
+    return errorResponse('Email already in use', 400);
+  }
+
+  const code = generateEmailCode(getEmailTokenSize(env));
+  const tokenHash = await hashEmailCode(env.JWT_SECRET, {
+    scope: CHANGE_EMAIL_CODE_SCOPE,
+    id: user.id,
+    code,
+  });
+  user.emailNew = newEmail;
+  user.emailNewToken = tokenHash;
+  user.updatedAt = new Date().toISOString();
+  await storage.saveUser(user);
+
+  queueMail(sendChangeEmailCodeEmail(env, { to: newEmail, code, request }), 'change email code');
+
+  await writeAuditEvent(storage, {
+    actorUserId: user.id,
+    action: 'account.email.change.request',
+    category: 'security',
+    level: 'security',
+    targetType: 'user',
+    targetId: user.id,
+    metadata: { newEmail, ...auditRequestMetadata(request) },
+  });
+
+  return new Response(null, { status: 200 });
+}
+
+// POST /api/accounts/email
+// Step 2 of a change-email request: confirm the code, swap the address and the
+// re-encrypted user key, then invalidate every existing session.
+export async function handleChangeEmail(request: Request, env: Env, userId: string): Promise<Response> {
+  const storage = new StorageService(env.DB);
+  const user = await storage.getUserById(userId);
+  if (!user) return errorResponse('User not found', 404);
+
+  let body: Record<string, unknown>;
+  try {
+    body = await readRequestBody(request);
+  } catch {
+    return errorResponse('Invalid JSON', 400);
+  }
+
+  const masterPasswordHash = readBodyString(body, ['masterPasswordHash', 'MasterPasswordHash']).trim();
+  const newEmail = readBodyString(body, ['newEmail', 'NewEmail']).trim().toLowerCase();
+  const key = readBodyString(body, ['key', 'Key']).trim();
+  const newMasterPasswordHash = readBodyString(body, ['newMasterPasswordHash', 'NewMasterPasswordHash']).trim();
+  const token = readBodyString(body, ['token', 'Token']).trim();
+  if (!masterPasswordHash || !newEmail || !key || !newMasterPasswordHash || !token) {
+    return errorResponse(
+      'masterPasswordHash, newEmail, key, newMasterPasswordHash and token are required',
+      400
+    );
+  }
+
+  const auth = new AuthService(env);
+  if (!(await auth.verifyPassword(masterPasswordHash, user.masterPasswordHash, user.email))) {
+    return errorResponse('Invalid password', 400);
+  }
+
+  if (!user.emailNew) return errorResponse('No email change pending', 400);
+  if (user.emailNew !== newEmail) return errorResponse('Email change mismatch', 400);
+  if (await storage.getUser(user.emailNew)) return errorResponse('Email already in use', 400);
+
+  // Validate the code before mutating anything.
+  const codeValid = user.emailNewToken
+    ? await verifyEmailCodeHash(
+        env.JWT_SECRET,
+        { scope: CHANGE_EMAIL_CODE_SCOPE, id: user.id, code: token },
+        user.emailNewToken
+      )
+    : false;
+  if (!codeValid) return errorResponse('Invalid token', 400);
+
+  const serverHash = await auth.hashPasswordServer(newMasterPasswordHash);
+
+  user.email = user.emailNew;
+  user.masterPasswordHash = serverHash;
+  user.key = key;
+  user.emailNew = null;
+  user.emailNewToken = null;
+  user.emailVerifiedAt = new Date().toISOString();
+  user.emailVerificationRequired = false;
+  user.securityStamp = generateUUID();
+  user.updatedAt = new Date().toISOString();
+
+  await storage.saveUser(user);
+  await storage.deleteRefreshTokensByUserId(user.id);
+  AuthService.invalidateUserCache(user.id);
+
+  await writeAuditEvent(storage, {
+    actorUserId: user.id,
+    action: 'account.email.change',
+    category: 'security',
+    level: 'security',
+    targetType: 'user',
+    targetId: user.id,
+    metadata: { newEmail: user.email, ...auditRequestMetadata(request) },
+  });
+
+  return new Response(null, { status: 200 });
+}
+
+// POST /api/accounts/delete-recover
+// Unauthenticated: email a signed delete link if the address has an account.
+// Always returns 200 with no body so the response cannot enumerate accounts.
+export async function handleDeleteAccountRecover(request: Request, env: Env): Promise<Response> {
+  const storage = new StorageService(env.DB);
+
+  let body: Record<string, unknown>;
+  try {
+    body = await readRequestBody(request);
+  } catch {
+    body = {};
+  }
+
+  const email = readBodyString(body, ['email', 'Email']).trim().toLowerCase();
+  if (email && isValidEmailAddress(email) && isMailConfigured(env)) {
+    const user = await storage.getUser(email);
+    if (user) {
+      // Queued, not awaited: the registered and unknown cases must take the
+      // same time.
+      queueMail(
+        sendDeleteAccountEmail(env, { to: user.email, userId: user.id, request }),
+        'delete account email'
+      );
+    }
+  }
+
+  return new Response(null, { status: 200 });
+}
+
+// POST /api/accounts/delete-recover-token
+// Consume the signed delete link and delete the account.
+export async function handleDeleteAccountRecoverToken(request: Request, env: Env): Promise<Response> {
+  const storage = new StorageService(env.DB);
+
+  let body: Record<string, unknown>;
+  try {
+    body = await readRequestBody(request);
+  } catch {
+    return errorResponse('Invalid JSON', 400);
+  }
+
+  const userId = readBodyString(body, ['userId', 'UserId']).trim();
+  const token = readBodyString(body, ['token', 'Token']).trim();
+  if (!userId || !token) {
+    return errorResponse('userId and token are required', 400);
+  }
+
+  const claims = await verifyEmailLinkToken(env, token, 'delete-account');
+  if (!claims || claims.sub !== userId) {
+    return errorResponse('Invalid or expired token.', 400);
+  }
+
+  const user = await storage.getUserById(userId);
+  if (!user) return errorResponse('Invalid or expired token.', 400);
+  if (claims.email && claims.email.toLowerCase() !== user.email.toLowerCase()) {
+    return errorResponse('Invalid or expired token.', 400);
+  }
+
+  await deleteUserCompletely(env, storage, user);
+
+  return new Response(null, { status: 200 });
 }
 
 // GET /api/accounts/revision-date

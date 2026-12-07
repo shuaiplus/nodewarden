@@ -2,7 +2,11 @@ import type { Env, ProfileResponse, User } from '../types';
 import { buildAccountKeys } from './user-decryption';
 import { isYubiKeyEnabled } from './yubico-otp';
 
-export function buildProfileResponse(user: User, env?: Env): ProfileResponse {
+export function buildProfileResponse(
+  user: User,
+  env?: Env,
+  options: { emailTwoFactorEnabled?: boolean } = {}
+): ProfileResponse {
   void env;
   const organizations: any[] = [];
   const accountKeys = buildAccountKeys(user);
@@ -11,13 +15,13 @@ export function buildProfileResponse(user: User, env?: Env): ProfileResponse {
     id: user.id,
     name: user.name,
     email: user.email,
-    emailVerified: true,
+    emailVerified: !user.emailVerificationRequired || !!user.emailVerifiedAt,
     premium: true,
     premiumFromOrganization: false,
     usesKeyConnector: false,
     masterPasswordHint: user.masterPasswordHint,
     culture: 'en-US',
-    twoFactorEnabled: !!user.totpSecret || isYubiKeyEnabled(user),
+    twoFactorEnabled: !!user.totpSecret || isYubiKeyEnabled(user) || !!options.emailTwoFactorEnabled,
     yubikeyEnabled: isYubiKeyEnabled(user),
     key: user.key,
     privateKey: user.privateKey,

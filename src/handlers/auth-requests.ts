@@ -1,7 +1,7 @@
 import type { AuthRequestRecord, AuthRequestType, Env } from '../types';
 import { StorageService } from '../services/storage';
 import { generateUUID } from '../utils/uuid';
-import { readAuthRequestDeviceInfo, readActingDeviceIdentifier } from '../utils/device';
+import { readAuthRequestDeviceInfo, readActingDeviceIdentifier, deviceTypeLabel } from '../utils/device';
 import { errorResponse, jsonResponse } from '../utils/response';
 import { isAuthRequestExpired } from '../services/storage-auth-request-repo';
 import { notifyAuthRequestResponse, notifyUserAuthRequest } from '../durable/notifications-hub';
@@ -42,36 +42,9 @@ function getCountryName(request: Request): string | null {
 }
 
 function deviceTypeName(type: number): string {
-  const names: Record<number, string> = {
-    0: 'Android',
-    1: 'iOS',
-    2: 'Chrome Extension',
-    3: 'Firefox Extension',
-    4: 'Opera Extension',
-    5: 'Edge Extension',
-    6: 'Windows Desktop',
-    7: 'macOS Desktop',
-    8: 'Linux Desktop',
-    9: 'Chrome',
-    10: 'Firefox',
-    11: 'Opera',
-    12: 'Edge',
-    13: 'Internet Explorer',
-    14: 'Unknown Browser',
-    15: 'Android',
-    16: 'Windows UWP',
-    17: 'Safari',
-    18: 'Vivaldi',
-    19: 'Vivaldi Extension',
-    20: 'Safari Extension',
-    21: 'SDK',
-    22: 'Server',
-    23: 'Windows CLI',
-    24: 'macOS CLI',
-    25: 'Linux CLI',
-    26: 'DuckDuckGo',
-  };
-  return names[type] || `Device ${type}`;
+  // Shared, canonical Bitwarden DeviceType map (see src/utils/device.ts).
+  // Falls back to a numeric label for anything not yet in the enum.
+  return deviceTypeLabel(type, `Device ${type}`);
 }
 
 function buildOrigin(request: Request): string {
