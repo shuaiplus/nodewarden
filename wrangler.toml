@@ -1,6 +1,8 @@
 name = "nodewarden"
 main = "src/index.ts"
 compatibility_date = "2024-01-01"
+# Preserve runtime variables configured in the Cloudflare dashboard, including JWT_SECRET.
+keep_vars = true
 
 [build]
 command = "npm run build"
