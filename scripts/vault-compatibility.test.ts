@@ -3,6 +3,7 @@ import test, { type TestContext } from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
 import { StorageService } from '../src/services/storage';
 import { handleAuthenticatedRoute } from '../src/router-authenticated';
+import { handlePublicUploadAttachment } from '../src/handlers/attachments';
 import { cipherToResponse } from '../src/handlers/ciphers';
 import { bytesToBase64, encryptBw, decryptStr } from '../webapp/src/lib/crypto';
 import { decryptSingleCipher } from '../webapp/src/lib/decrypt-cipher';
@@ -34,9 +35,12 @@ async function fixture(ctx: TestContext) {
       archived_at TEXT, deleted_at TEXT);
     CREATE TABLE attachments(id TEXT PRIMARY KEY, cipher_id TEXT,
       file_name TEXT, size INTEGER, size_name TEXT, key TEXT);
+    CREATE TABLE folders(id TEXT PRIMARY KEY, user_id TEXT, name TEXT,
+      created_at TEXT, updated_at TEXT);
     CREATE TABLE devices(user_id TEXT, push_token TEXT);
   `);
   const db: any = {
+    batch: (statements: { run(): Promise<unknown> }[]) => Promise.all(statements.map((statement) => statement.run())),
     prepare(sql: string) {
       let values: any[] = [];
       const statement = {
@@ -83,6 +87,121 @@ async function fixture(ctx: TestContext) {
   const attachment = { id: attachmentId, cipherId: id, fileName: await encrypt('file.txt'), key: null, size: 7, sizeName: '7 B' };
   return { storage, base, env, sqlite, route, deletedBlobs, notifications, attachment };
 }
+
+test('whole-second SDK saves accept the current second and reject stale or fractional revisions', async (ctx) => {
+  const f = await fixture(ctx);
+  await f.storage.saveCipher({ ...f.base, updatedAt: '2026-10-04T00:00:00.456Z' });
+  const path = `/api/ciphers/${id}`;
+  const name = await encrypt('Changed');
+  for (const lastKnownRevisionDate of ['2026-10-03T23:59:59Z', revision]) {
+    assert.equal((await f.route(path, 'PUT', { name, lastKnownRevisionDate })).status, 400);
+  }
+  assert.equal((await f.route(path, 'PUT', { name, lastKnownRevisionDate: '2026-10-04T00:00:00Z' })).status, 200);
+});
+
+test('cipher writes normalize blank optional passkey metadata without accepting plaintext', async (ctx) => {
+  const f = await fixture(ctx);
+  const credential = { creationDate: revision } as Record<string, unknown>;
+  for (const key of ['credentialId', 'keyType', 'keyAlgorithm', 'keyCurve', 'keyValue', 'rpId', 'counter', 'discoverable']) {
+    credential[key] = await encrypt(key);
+  }
+  const body = { name: f.base.name, type: 1, login: { fido2Credentials: [{
+    ...credential, userHandle: '', userName: ' ', rpName: '', userDisplayName: await encrypt('Display name'),
+  }] } };
+  const response = await f.route(`/api/ciphers/${id}`, 'PUT', body);
+  assert.equal(response.status, 200);
+  const expected = { ...body.login.fido2Credentials[0], userHandle: null, userName: null, rpName: null };
+  assert.deepEqual((await response.json() as any).login.fido2Credentials, [expected]);
+  assert.deepEqual((await f.storage.getCipherForUser(id, owner))?.login?.fido2Credentials, [expected]);
+
+  const created = await f.route('/api/ciphers', 'POST', body);
+  assert.equal(created.status, 200);
+  assert.deepEqual((await created.json() as any).login.fido2Credentials, [expected]);
+  const imported = await f.route('/api/ciphers/import', 'POST', { ciphers: [body] });
+  assert.equal(imported.status, 200);
+  const ciphers = await f.storage.getAllCiphers(owner);
+  assert.equal(ciphers.length, 3);
+  assert.ok(ciphers.every((cipher) => cipher.login?.fido2Credentials?.[0].rpName === null));
+
+  for (const [key, value] of [['rpName', 'example.test'], ['discoverable', true], ['keyValue', '']] as const) {
+    const rejected = await f.route(`/api/ciphers/${id}`, 'PUT', {
+      ...body, login: { fido2Credentials: [{ ...credential, [key]: value }] },
+    });
+    assert.equal(rejected.status, 400);
+    assert.match(await rejected.text(), new RegExp(`FIDO2 credential ${key} must be an encrypted string`));
+  }
+});
+
+test('sync canonicalizes stored login aliases and reports passkey-only two-step verification across cache hits', async (ctx) => {
+  const f = await fixture(ctx);
+  const uri = await encrypt('https://example.test');
+  const checksum = await encrypt('checksum');
+  const login = { Username: f.base.login.username, Uris: [{ Uri: uri, UriChecksum: checksum, Match: 3, extra: 1 }] };
+  await f.storage.saveCipher({ ...f.base, Login: login, login: { ...login, username: null } as any });
+
+  const user = { id: owner, email: 'owner@example.test', status: 'active' } as any;
+  ctx.mock.method(StorageService.prototype, 'getUserById', async () => user);
+  ctx.mock.method(StorageService.prototype, 'getRevisionDate', async () => revision);
+  ctx.mock.method(StorageService.prototype, 'getAccountPasskeyCredentialsByUserId', async () => []);
+  let count = 0;
+  const countPasskeys: StorageService['countAccountPasskeyCredentialsByUserId'] = async (userId, purpose) => {
+    assert.equal(userId, owner);
+    assert.equal(purpose, 'twoFactor');
+    return count;
+  };
+  ctx.mock.method(StorageService.prototype, 'countAccountPasskeyCredentialsByUserId', countPasskeys);
+  const cache = new Map<string, Response>();
+  const previousCaches = Object.getOwnPropertyDescriptor(globalThis, 'caches');
+  Object.defineProperty(globalThis, 'caches', { configurable: true, value: { default: {
+    match: async (request: Request) => cache.get(request.url)?.clone(),
+    put: async (request: Request, response: Response) => { cache.set(request.url, response); },
+  } } });
+  ctx.after(() => {
+    if (previousCaches) Object.defineProperty(globalThis, 'caches', previousCaches);
+    else Reflect.deleteProperty(globalThis, 'caches');
+  });
+  const sync = async () => {
+    const request = new Request('https://vault.example.test/api/sync?excludeDomains=true&excludeSends=true');
+    const response = await handleAuthenticatedRoute(request, f.env, owner, user, '/api/sync', 'GET');
+    assert.equal(response?.status, 200);
+    return await response!.json() as any;
+  };
+
+  const initial = await sync();
+  assert.equal(initial.profile.twoFactorEnabled, false);
+  assert.equal(Object.hasOwn(initial.ciphers[0], 'Login'), false);
+  assert.deepEqual(initial.ciphers[0].login, {
+    username: null, uris: [{ uri, uriChecksum: checksum, match: 3, extra: 1 }], fido2Credentials: null,
+  });
+  count = 1;
+  assert.equal((await sync()).profile.twoFactorEnabled, true);
+  assert.equal((await (await f.route('/api/accounts/profile', 'GET')).json() as any).twoFactorEnabled, true);
+  count = 0;
+  assert.equal((await sync()).profile.twoFactorEnabled, false);
+  assert.equal(cache.size, 2);
+});
+
+test('direct attachment upload preserves the revision from metadata creation for a subsequent cipher save', async (ctx) => {
+  const f = await fixture(ctx);
+  f.env.JWT_SECRET = 'synthetic-attachment-test-secret-for-signing';
+  f.env.ATTACHMENTS.get = async () => null;
+  let uploaded = '';
+  f.env.ATTACHMENTS.put = async (_path: string, body: ReadableStream) => { uploaded = await new Response(body).text(); };
+  const path = `/api/ciphers/${id}`;
+  const created = await f.route(`${path}/attachment/v2`, 'POST', { fileName: f.attachment.fileName, key: await encrypt('key'), fileSize: 7 });
+  assert.equal(created.status, 200);
+  const metadata = await created.json() as any;
+  const lastKnownRevisionDate = metadata.cipherResponse.revisionDate;
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  const upload = await handlePublicUploadAttachment(new Request(metadata.url, {
+    method: 'PUT', body: 'payload', headers: { 'Content-Length': '7' },
+  }), f.env, id, metadata.attachmentId);
+  assert.equal(upload.status, 201);
+  assert.equal(uploaded, 'payload');
+  assert.equal((await f.storage.getCipherForUser(id, owner))?.updatedAt, lastKnownRevisionDate);
+  assert.equal((await f.route(path, 'PUT', { name: await encrypt('Changed'), lastKnownRevisionDate })).status, 200);
+  assert.equal((await f.route(path, 'PUT', { name: await encrypt('Stale'), lastKnownRevisionDate })).status, 400);
+});
 
 for (const method of ['PUT', 'POST']) {
   test(`${method} bulk soft delete and restore retain ownership and return restored items`, async (ctx) => {

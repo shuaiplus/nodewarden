@@ -848,7 +848,7 @@ const fi: Record<string, string> = {
   "txt_select_another_verification_method": "Valitse toinen vahvistusmenetelmä",
   "txt_select_two_step_login_method": "Valitse kaksivaiheisen kirjautumisen menetelmä",
   "txt_two_step_passkeys": "Pääsyavain kaksivaiheisessa kirjautumisessa",
-  "txt_two_step_passkeys_help": "Hallitse pääsyavaimia, joita käytetään vain kaksivaiheiseen kirjautumiseen.",
+  "txt_two_step_passkeys_help": "Lisää tilin pääsyavain suoraa kirjautumista varten. Käytä kaksivaiheisen vahvistuksen pääsyavainta pääsalasanan syöttämisen jälkeen.",
   "txt_two_step_passkey_name_placeholder": "Suojausavain",
   "txt_add_two_step_passkey": "Lisää pääsyavain",
   "txt_two_step_passkey_added": "Pääsyavain kaksivaiheisessa kirjautumisessa päivitetty",

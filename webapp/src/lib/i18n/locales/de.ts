@@ -848,7 +848,7 @@ const de: Record<string, string> = {
   "txt_select_another_verification_method": "Wählen Sie eine andere Verifizierungsmethode",
   "txt_select_two_step_login_method": "Wählen Sie die Methode zur zweistufigen Anmeldung",
   "txt_two_step_passkeys": "Passkey-zweistufige Anmeldung",
-  "txt_two_step_passkeys_help": "Verwalten Sie Passkeys, die nur für die zweistufige Anmeldung verwendet werden.",
+  "txt_two_step_passkeys_help": "Füge für die direkte Anmeldung einen Konto-Passkey hinzu. Einen Passkey für die Zwei-Schritt-Anmeldung verwendest du nach der Eingabe deines Master-Passworts.",
   "txt_two_step_passkey_name_placeholder": "Sicherheitsschlüssel",
   "txt_add_two_step_passkey": "Passkey hinzufügen",
   "txt_two_step_passkey_added": "Passkey für zweistufige Anmeldung aktualisiert",

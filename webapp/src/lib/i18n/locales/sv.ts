@@ -848,7 +848,7 @@ const sv: Record<string, string> = {
   "txt_select_another_verification_method": "Välj en annan verifieringsmetod",
   "txt_select_two_step_login_method": "Välj metod för tvåstegsinloggning",
   "txt_two_step_passkeys": "Nyckel tvåstegsinloggning",
-  "txt_two_step_passkeys_help": "Hantera nycklar som endast används för tvåstegsinloggning.",
+  "txt_two_step_passkeys_help": "Lägg till en kontonyckel för att logga in direkt. Använd en nyckel för tvåstegsverifiering efter att du har angett ditt huvudlösenord.",
   "txt_two_step_passkey_name_placeholder": "Säkerhetsnyckel",
   "txt_add_two_step_passkey": "Lägg till nyckel",
   "txt_two_step_passkey_added": "Tvåstegsinloggning för nyckel uppdaterad",

@@ -901,7 +901,7 @@ const zhTW: Record<string, string> = {
   "txt_select_another_verification_method": "選擇其他驗證方式",
   "txt_select_two_step_login_method": "選擇驗證方式",
   "txt_two_step_passkeys": "通行密鑰兩步驟登入",
-  "txt_two_step_passkeys_help": "管理僅用於兩步驟登入的通行密鑰。",
+  "txt_two_step_passkeys_help": "如需直接登入，請新增帳號通行密鑰。兩步驗證的通行密鑰在輸入主密碼後使用。",
   "txt_two_step_passkey_name_placeholder": "安全金鑰",
   "txt_add_two_step_passkey": "新增通行密鑰",
   "txt_two_step_passkey_added": "通行密鑰兩步驟登入已更新",

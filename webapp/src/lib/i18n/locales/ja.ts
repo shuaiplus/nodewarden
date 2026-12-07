@@ -901,7 +901,7 @@ const ja: Record<string, string> = {
   "txt_select_another_verification_method": "別の認証方法を選択",
   "txt_select_two_step_login_method": "2段階認証の方法を選択",
   "txt_two_step_passkeys": "パスキーによる2段階認証",
-  "txt_two_step_passkeys_help": "2段階認証専用のパスキーを管理します。",
+  "txt_two_step_passkeys_help": "直接ログインするには、アカウントのパスキーを追加してください。二段階認証用のパスキーは、マスターパスワードの入力後に使用します。",
   "txt_two_step_passkey_name_placeholder": "セキュリティキー",
   "txt_add_two_step_passkey": "パスキーを追加",
   "txt_two_step_passkey_added": "パスキーによる2段階認証を更新しました",

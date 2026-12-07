@@ -184,7 +184,7 @@ export async function handleCiphersImport(request: Request, env: Env, userId: st
     const folderId = cipherFolderMap.get(i) || (importedFolderId && existingFolderIds.has(importedFolderId) ? importedFolderId : null);
     const sourceIdRaw = String(c?.id ?? '').trim();
     const sourceId = sourceIdRaw || null;
-    const login = readAliasedImportProp<any | null>(c, ['login', 'Login']);
+    const login = normalizeCipherLoginForStorage(readAliasedImportProp<any | null>(c, ['login', 'Login']));
     const card = readAliasedImportProp<any | null>(c, ['card', 'Card']);
     const identity = readAliasedImportProp<any | null>(c, ['identity', 'Identity']);
     const secureNote = readAliasedImportProp<any | null>(c, ['secureNote', 'SecureNote']);
@@ -271,7 +271,7 @@ export async function handleCiphersImport(request: Request, env: Env, userId: st
       archivedAt: null,
       deletedAt: null,
     };
-    cipher.login = normalizeCipherLoginForStorage(cipher.login);
+    delete cipher.Login;
     const compatibilityError = validateCipherEncryptedFieldsForCompatibility(cipher);
     if (compatibilityError) {
       return errorResponse(`Cipher ${i + 1}: ${compatibilityError}`, 400);

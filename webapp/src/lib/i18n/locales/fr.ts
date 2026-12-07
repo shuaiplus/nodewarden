@@ -848,7 +848,7 @@ const fr: Record<string, string> = {
   "txt_select_another_verification_method": "Sélectionner une autre méthode de vérification",
   "txt_select_two_step_login_method": "Sélectionner la méthode de connexion en deux étapes",
   "txt_two_step_passkeys": "Connexion en deux étapes par clé d'accès",
-  "txt_two_step_passkeys_help": "Gérez les clés d'accès utilisées uniquement pour la connexion en deux étapes.",
+  "txt_two_step_passkeys_help": "Pour vous connecter directement, ajoutez une clé d’accès au compte. Utilisez une clé de vérification en deux étapes après avoir saisi votre mot de passe principal.",
   "txt_two_step_passkey_name_placeholder": "Clé de sécurité",
   "txt_add_two_step_passkey": "Ajouter une clé d'accès",
   "txt_two_step_passkey_added": "Connexion en deux étapes par clé d'accès mise à jour",

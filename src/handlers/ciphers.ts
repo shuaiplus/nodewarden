@@ -302,6 +302,7 @@ const PASSPORT_ENCRYPTED_KEYS = [
 
 function normalizeCipherForStorage(cipher: Cipher): Cipher {
   cipher.login = normalizeCipherLoginForStorage(cipher.login);
+  delete cipher.Login;
   cipher.sshKey = normalizeCipherSshKeyForCompatibility(cipher.sshKey);
   cipher.folderId = normalizeOptionalId(cipher.folderId);
   const hasArchivedAt = Object.prototype.hasOwnProperty.call(cipher as object, 'archivedAt');
@@ -311,12 +312,43 @@ function normalizeCipherForStorage(cipher: Cipher): Cipher {
   return syncCipherComputedAliases(cipher);
 }
 
+const FIDO2_REQUIRED_ENCRYPTED_KEYS = [
+  'credentialId', 'keyType', 'keyAlgorithm', 'keyCurve', 'keyValue', 'rpId', 'counter', 'discoverable',
+] as const;
+const FIDO2_OPTIONAL_ENCRYPTED_KEYS = ['userHandle', 'userName', 'rpName', 'userDisplayName'] as const;
+const FIDO2_ENCRYPTED_KEYS = [...FIDO2_REQUIRED_ENCRYPTED_KEYS, ...FIDO2_OPTIONAL_ENCRYPTED_KEYS];
+
+function normalizeLoginAliases(source: Record<string, any>, keys: readonly string[]): Record<string, any> {
+  const normalized = { ...source };
+  for (const key of keys) {
+    const alias = key.charAt(0).toUpperCase() + key.slice(1);
+    const property = getAliasedProp(source, [key, alias]);
+    if (property.present) normalized[key] = property.value;
+    delete normalized[alias];
+  }
+  return normalized;
+}
+
 export function normalizeCipherLoginForStorage(login: any): any {
   if (!login || typeof login !== 'object') return login ?? null;
-  return {
-    ...login,
-    fido2Credentials: Array.isArray(login.fido2Credentials) ? login.fido2Credentials : null,
-  };
+  const normalized = normalizeLoginAliases(login, [
+    'username', 'password', 'totp', 'uri', 'uris', 'fido2Credentials', 'autofillOnPageLoad', 'passwordRevisionDate',
+  ]);
+  if (Array.isArray(normalized.uris)) {
+    normalized.uris = normalized.uris.map((uri) =>
+      uri && typeof uri === 'object' ? normalizeLoginAliases(uri, ['uri', 'uriChecksum', 'match']) : uri);
+  }
+  normalized.fido2Credentials = Array.isArray(normalized.fido2Credentials)
+    ? normalized.fido2Credentials.map((credential) => {
+      if (!credential || typeof credential !== 'object') return credential;
+      const next = normalizeLoginAliases(credential, [...FIDO2_ENCRYPTED_KEYS, 'creationDate']);
+      for (const key of FIDO2_OPTIONAL_ENCRYPTED_KEYS) {
+        if (typeof next[key] === 'string' && next[key].trim() === '') next[key] = null;
+      }
+      return next;
+    })
+    : null;
+  return normalized;
 }
 
 export function normalizeCipherLoginForCompatibility(
@@ -403,10 +435,9 @@ export function validateCipherEncryptedFieldsForCompatibility(cipher: Cipher): s
 
     // Validate FIDO2 credentials — all encrypted-string fields, both required and optional, must be valid.
     if (Array.isArray(login.fido2Credentials)) {
-      const fido2EncryptedKeys = ['credentialId', 'keyType', 'keyAlgorithm', 'keyCurve', 'keyValue', 'rpId', 'counter', 'discoverable', 'userHandle', 'userName', 'rpName', 'userDisplayName'];
       for (const cred of login.fido2Credentials) {
         if (!cred || typeof cred !== 'object') continue;
-        for (const key of fido2EncryptedKeys) {
+        for (const key of FIDO2_ENCRYPTED_KEYS) {
           if (cred[key] != null && !isValidEncString(cred[key])) return `FIDO2 credential ${key} must be an encrypted string.`;
         }
       }
@@ -449,24 +480,13 @@ export function validateCipherEncryptedFieldsForCompatibility(cipher: Cipher): s
 
 function normalizeFido2CredentialsForCompatibility(credentials: any): any[] | null {
   if (!Array.isArray(credentials) || credentials.length === 0) return null;
-  const requiredEncryptedKeys = [
-    'credentialId',
-    'keyType',
-    'keyAlgorithm',
-    'keyCurve',
-    'keyValue',
-    'rpId',
-    'counter',
-    'discoverable',
-  ];
-  const optionalEncryptedKeys = ['userHandle', 'userName', 'rpName', 'userDisplayName'];
   const out: any[] = [];
 
   for (const credential of credentials) {
     if (!credential || typeof credential !== 'object') continue;
     const next: Record<string, any> = { ...credential };
     let valid = true;
-    for (const key of requiredEncryptedKeys) {
+    for (const key of FIDO2_REQUIRED_ENCRYPTED_KEYS) {
       if (!isValidEncString(next[key])) {
         valid = false;
         break;
@@ -474,7 +494,7 @@ function normalizeFido2CredentialsForCompatibility(credentials: any): any[] | nu
       next[key] = String(next[key]).trim();
     }
     if (!valid) continue;
-    for (const key of optionalEncryptedKeys) {
+    for (const key of FIDO2_OPTIONAL_ENCRYPTED_KEYS) {
       if (Object.prototype.hasOwnProperty.call(next, key)) {
         next[key] = optionalEncString(next[key]);
       }
@@ -773,10 +793,10 @@ export function cipherToResponse(
   options: CipherResponseOptions = {}
 ): CipherResponse {
   // Strip internal-only fields that must not appear in the API response
-  const { userId, createdAt, updatedAt, archivedAt, deletedAt, ...passthrough } = cipher;
+  const { userId, createdAt, updatedAt, archivedAt, deletedAt, Login: _loginAlias, ...passthrough } = cipher;
   const responseCipherKey = optionalEncString(cipher.key);
   const normalizedLogin = normalizeCipherLoginForCompatibility(
-    (passthrough as any).login ?? null,
+    readCipherProp(cipher, ['login', 'Login']).value,
     !!responseCipherKey,
     !!options.preserveRepairableUris
   );

@@ -848,7 +848,7 @@ const it: Record<string, string> = {
   "txt_select_another_verification_method": "Seleziona un altro metodo di verifica",
   "txt_select_two_step_login_method": "Seleziona metodo di accesso in due passaggi",
   "txt_two_step_passkeys": "Accesso in due passaggi con Passkey",
-  "txt_two_step_passkeys_help": "Gestisci le passkey utilizzate solo per l'accesso in due passaggi.",
+  "txt_two_step_passkeys_help": "Per accedere direttamente, aggiungi una passkey dell’account. Usa una passkey per la verifica in due passaggi dopo aver inserito la password principale.",
   "txt_two_step_passkey_name_placeholder": "Chiave di Sicurezza",
   "txt_add_two_step_passkey": "Aggiungi Passkey",
   "txt_two_step_passkey_added": "Accesso in due passaggi con passkey aggiornato",

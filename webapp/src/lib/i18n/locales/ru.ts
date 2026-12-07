@@ -848,7 +848,7 @@ const ru: Record<string, string> = {
   "txt_select_another_verification_method": "Выбрать другой способ проверки",
   "txt_select_two_step_login_method": "Выберите способ двухэтапного входа",
   "txt_two_step_passkeys": "Двухэтапный вход с ключом доступа",
-  "txt_two_step_passkeys_help": "Управление ключами доступа, которые используются только для двухэтапного входа.",
+  "txt_two_step_passkeys_help": "Для прямого входа добавьте ключ доступа к аккаунту. Ключ двухэтапной проверки используется после ввода мастер-пароля.",
   "txt_two_step_passkey_name_placeholder": "Ключ безопасности",
   "txt_add_two_step_passkey": "Добавить ключ доступа",
   "txt_two_step_passkey_added": "Двухэтапный вход с ключом доступа обновлен",
