@@ -437,3 +437,46 @@ test('automatic item-key repair preserves linked metadata and the intentional re
   assert.equal(await decryptStr(saved.fields![0].name!, itemEnc, itemMac), 'Linked username');
   assert.equal('lastKnownRevisionDate' in saved, false);
 });
+
+test('password health matches exact directory hosts independently of breach availability', async () => {
+  const { filterPasswordSecurityItems, inspectVaultPasswordSecurity } = await import('../webapp/src/lib/password-security');
+  const { vaultFingerprint } = await import('../webapp/src/lib/password-security-cache');
+  const login = (id: string, uri: string, decPassword = '', decTotp = '') => ({
+    id, type: 1, login: { uris: [{ decUri: uri }], decPassword, decTotp },
+  });
+  const entries = [
+    login('both', 'https://github.com/settings', 'weak'),
+    login('mfa', 'https://1password.com', '', 'saved'),
+    login('negative', 'https://zooplus.com'),
+    login('lookalike', 'https://lookalike.github.com'),
+    login('unknown', 'https://unknown.invalid'),
+    login('malformed', 'invalid URI'),
+  ];
+  const requests: string[] = [];
+  const scan = () => inspectVaultPasswordSecurity(entries as any, undefined, async (url) => {
+    requests.push(String(url));
+    return new Response(null, { status: 503 });
+  });
+  const report = await scan();
+  assert.equal(report.eligibleCount, 1);
+  assert.equal(report.unavailableCount, 1);
+  assert.equal(report.weakCount, 1);
+  assert.equal(report.twoFactorCount, 2);
+  assert.equal(report.passkeyCount, 2);
+  assert.deepEqual(filterPasswordSecurityItems(report, 'twoFactor').map(i => i.cipherId), ['both', 'negative']);
+  assert.deepEqual(filterPasswordSecurityItems(report, 'passkey').map(i => i.cipherId), ['both', 'mfa']);
+  assert.deepEqual(report.items.map(i => [i.cipherId, i.twoFactor, i.passkey]), [
+    ['both', 'missingTotp', 'passwordless'], ['mfa', undefined, 'mfa'], ['negative', 'unsupported', undefined],
+  ]);
+  const fingerprint = () => vaultFingerprint(entries as any);
+  const before = fingerprint();
+  entries[0].login.decTotp = 'saved';
+  assert.notEqual(before, fingerprint());
+  assert.equal((await scan()).twoFactorCount, 1);
+  const after = fingerprint();
+  entries[2].login.uris[0].decUri = 'https://unknown.invalid';
+  assert.notEqual(after, fingerprint());
+  assert.equal((await scan()).twoFactorCount, 0);
+  assert.equal(requests.length, 3);
+  for (const url of requests) assert.match(url, /^https:\/\/api\.pwnedpasswords\.com\/range\/[0-9A-F]{5}$/);
+});

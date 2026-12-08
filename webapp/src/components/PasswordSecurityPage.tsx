@@ -1,8 +1,9 @@
+import { filterPasswordSecurityItems, type PasswordSecurityFilter } from '@/lib/password-security';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { AlertTriangle, CheckCircle2, ExternalLink, Eye, EyeOff, RefreshCw, ScanSearch, ShieldAlert, ShieldCheck, Unplug } from 'lucide-preact';
 import { Link } from 'wouter';
 import { maskSecret } from '@/components/vault/vault-page-helpers';
-import { getPasswordSecurityState, readPasswordSecurityState, startPasswordSecurityScan, subscribePasswordSecurityState } from '@/lib/password-security-cache';
+import { vaultFingerprint, getPasswordSecurityState, readPasswordSecurityState, startPasswordSecurityScan, subscribePasswordSecurityState } from '@/lib/password-security-cache';
 import { t } from '@/lib/i18n';
 import type { Cipher } from '@/lib/types';
 
@@ -11,16 +12,7 @@ interface PasswordSecurityPageProps {
   loading: boolean;
 }
 
-type PasswordSecurityFilter = 'exposed' | 'reused' | 'weak' | 'all';
 
-function vaultFingerprint(ciphers: Cipher[]): string {
-  return JSON.stringify(ciphers.map((cipher) => ({
-    id: cipher.id,
-    type: cipher.type,
-    revisionDate: cipher.revisionDate || '',
-    deletedDate: cipher.deletedDate || (cipher as { deletedAt?: string | null }).deletedAt || '',
-  })));
-}
 
 function formatCheckedAt(value: number): string {
   return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(value);
@@ -44,16 +36,11 @@ export default function PasswordSecurityPage(props: PasswordSecurityPageProps) {
   const { report, scannedAt, scanning, progress, scanError } = securityState;
 
   const eligibleCount = useMemo(
-    () => props.ciphers.filter((cipher) => Number(cipher.type) === 1 && !cipher.deletedDate && !(cipher as { deletedAt?: string | null }).deletedAt && !!cipher.login?.decPassword).length,
+    () => props.ciphers.filter((cipher) => Number(cipher.type) === 1 && !cipher.deletedDate && !(cipher as { deletedAt?: string | null }).deletedAt).length,
     [props.ciphers],
   );
   const ciphersById = useMemo(() => new Map(props.ciphers.map((cipher) => [cipher.id, cipher])), [props.ciphers]);
-  const filteredItems = useMemo(() => {
-    if (!report || filter === 'all') return report?.items || [];
-    if (filter === 'exposed') return report.items.filter((item) => (item.exposedCount || 0) > 0);
-    if (filter === 'reused') return report.items.filter((item) => item.reusedCount > 1);
-    return report.items.filter((item) => item.weak);
-  }, [filter, report]);
+  const filteredItems = useMemo(() => filterPasswordSecurityItems(report, filter), [report, filter]);
   const allPasswordsVisible = !!report?.items.length && report.items.every((item) => revealedPasswordIds.has(item.cipherId));
 
   const togglePasswordVisibility = (cipherId: string) => {
@@ -110,6 +97,8 @@ export default function PasswordSecurityPage(props: PasswordSecurityPageProps) {
           <SecurityMetric icon={<ShieldAlert size={18} />} tone="danger" label={t('txt_exposed_passwords')} value={report?.exposedCount ?? 0} active={filter === 'exposed'} disabled={!report} onClick={() => setFilter('exposed')} />
           <SecurityMetric icon={<AlertTriangle size={18} />} tone="warning" label={t('txt_reused_passwords')} value={report?.reusedCount ?? 0} active={filter === 'reused'} disabled={!report} onClick={() => setFilter('reused')} />
           <SecurityMetric icon={<AlertTriangle size={18} />} tone="warning" label={t('txt_weak_passwords')} value={report?.weakCount ?? 0} active={filter === 'weak'} disabled={!report} onClick={() => setFilter('weak')} />
+          <SecurityMetric icon={<AlertTriangle size={18} />} tone="warning" label={t('txt_directory_passkey')} value={report?.passkeyCount ?? 0} active={filter === 'passkey'} disabled={!report} onClick={() => setFilter('passkey')} />
+          <SecurityMetric icon={<AlertTriangle size={18} />} tone="warning" label={t('txt_directory_twoFactor')} value={report?.twoFactorCount ?? 0} active={filter === 'twoFactor'} disabled={!report} onClick={() => setFilter('twoFactor')} />
           <SecurityMetric icon={<CheckCircle2 size={18} />} tone="primary" label={t('txt_passwords_checked')} value={`${scanning ? progress.checked : report?.checkedCount || 0} / ${scanning ? progress.total : report?.eligibleCount || 0}`} active={filter === 'all'} disabled={!report} onClick={() => setFilter('all')} />
         </div>
       )}
@@ -139,6 +128,8 @@ export default function PasswordSecurityPage(props: PasswordSecurityPageProps) {
                       <div className="password-security-badges">
                         {item.exposedCount === null && <span className="risk-badge muted">{t('txt_password_security_not_checked')}</span>}
                         {(item.exposedCount || 0) > 0 && <span className="risk-badge danger">{t('txt_password_security_exposed_short', { count: item.exposedCount || 0 })}</span>}
+                        {item.twoFactor && <span className="risk-badge weak">{t(item.twoFactor === 'unsupported' ? 'txt_directory_unsupported' : 'txt_directory_missing')}</span>}
+                        {item.passkey && <span className="risk-badge">{t(item.passkey === 'passwordless' ? 'txt_directory_passwordless' : 'txt_directory_mfa')}</span>}
                         {item.weak && <span className="risk-badge weak">{t('txt_password_security_weak_short')}</span>}
                         {item.reusedCount > 1 && <span className="risk-badge reused">{t('txt_password_security_reused_short')}</span>}
                       </div>
