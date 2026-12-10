@@ -12,6 +12,8 @@ export interface PasswordBreachResult {
 }
 
 export interface PasswordSecurityItem {
+  twoFactor?: "unsupported" | "missingTotp";
+  passkey?: "passwordless" | "mfa";
   cipherId: string;
   exposedCount: number | null;
   reusedCount: number;
@@ -23,6 +25,8 @@ export interface PasswordSecurityReport {
   checkedCount: number;
   exposedCount: number;
   reusedCount: number;
+  twoFactorCount: number;
+  passkeyCount: number;
   weakCount: number;
   unavailableCount: number;
   items: PasswordSecurityItem[];
@@ -137,7 +141,7 @@ export function isWeakPassword(password: string, username: string = ''): boolean
 }
 
 function isEligibleCipher(cipher: Cipher): boolean {
-  return Number(cipher.type) === 1 && !cipher.deletedDate && !(cipher as { deletedAt?: string | null }).deletedAt && !!cipher.login?.decPassword;
+  return Number(cipher.type) === 1 && !cipher.deletedDate && !(cipher as { deletedAt?: string | null }).deletedAt;
 }
 
 async function mapWithConcurrency<T, R>(
@@ -168,7 +172,12 @@ export async function inspectVaultPasswordSecurity(
   signal?: AbortSignal,
 ): Promise<PasswordSecurityReport> {
   throwIfAborted(signal);
-  const eligible = ciphers.filter(isEligibleCipher);
+  const logins = ciphers.filter(isEligibleCipher);
+  const [{ default: twoFactorDirectory }, { default: passkeyDirectory }] = await Promise.all([
+    import('../data/2fa-directory.json'),
+    import('../data/passkeys-directory.json'),
+  ]);
+  const eligible = logins.filter((cipher) => cipher.login?.decPassword);
   const candidates: Candidate[] = await Promise.all(eligible.map(async (cipher) => {
     throwIfAborted(signal);
     const password = String(cipher.login?.decPassword || '');
@@ -206,18 +215,32 @@ export async function inspectVaultPasswordSecurity(
 
   throwIfAborted(signal);
 
-  const items = candidates.map((candidate) => {
-    const exposure = exposureByHash.get(candidate.hash) || { count: null, available: false };
-    return {
-      cipherId: candidate.cipherId,
-      exposedCount: exposure.count,
-      reusedCount: candidatesByHash.get(candidate.hash)?.length || 1,
-      weak: candidate.weak,
+  const byId = new Map(candidates.map((candidate) => [candidate.cipherId, candidate]));
+  const items: PasswordSecurityItem[] = [];
+  for (const cipher of logins) {
+    const candidate = byId.get(cipher.id);
+    const item: PasswordSecurityItem = {
+      cipherId: cipher.id,
+      exposedCount: candidate ? exposureByHash.get(candidate.hash)?.count ?? null : 0,
+      reusedCount: candidate ? candidatesByHash.get(candidate.hash)!.length : 0,
+      weak: candidate?.weak ?? false,
     };
-  }).filter((item) => item.exposedCount === null || (item.exposedCount || 0) > 0 || item.reusedCount > 1 || item.weak)
-    .sort((a, b) => (Number(b.exposedCount || 0) - Number(a.exposedCount || 0)) || (b.reusedCount - a.reusedCount) || Number(b.weak) - Number(a.weak) || a.cipherId.localeCompare(b.cipherId));
+    const uri = cipher.login?.uris?.[0]?.decUri;
+    if (uri && URL.canParse(uri)) {
+      const host = new URL(uri).hostname;
+      const supports = (twoFactorDirectory as Record<string, boolean>)[host];
+      if (supports === false) item.twoFactor = 'unsupported';
+      if (supports === true && !cipher.login?.decTotp) item.twoFactor = 'missingTotp';
+      const mode = (passkeyDirectory as Record<string, string>)[host];
+      if (mode === 'passwordless' || mode === 'mfa') item.passkey = mode;
+    }
+    if (item.exposedCount !== 0 || item.reusedCount > 1 || item.weak || item.twoFactor || item.passkey) items.push(item);
+  }
+  items    .sort((a, b) => (Number(b.exposedCount || 0) - Number(a.exposedCount || 0)) || (b.reusedCount - a.reusedCount) || Number(b.weak) - Number(a.weak) || a.cipherId.localeCompare(b.cipherId));
 
   return {
+    twoFactorCount: items.filter((item) => item.twoFactor).length,
+    passkeyCount: items.filter((item) => item.passkey).length,
     eligibleCount: candidates.length,
     checkedCount: checked,
     exposedCount: candidates.filter((candidate) => (exposureByHash.get(candidate.hash)?.count || 0) > 0).length,
@@ -226,4 +249,13 @@ export async function inspectVaultPasswordSecurity(
     unavailableCount: candidates.filter((candidate) => exposureByHash.get(candidate.hash)?.count === null).length,
     items,
   };
+}
+
+export type PasswordSecurityFilter = 'exposed' | 'reused' | 'weak' | 'twoFactor' | 'passkey' | 'all';
+
+export function filterPasswordSecurityItems(report: PasswordSecurityReport | null, filter: PasswordSecurityFilter): PasswordSecurityItem[] {
+  if (!report || filter === 'all') return report?.items || [];
+  if (filter === 'exposed') return report.items.filter((item) => (item.exposedCount || 0) > 0);
+  if (filter === 'reused') return report.items.filter((item) => item.reusedCount > 1);
+  return report.items.filter((item) => item[filter]);
 }

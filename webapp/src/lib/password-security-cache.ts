@@ -76,3 +76,14 @@ export function clearPasswordSecurityCache(): void {
   state = null;
   notify();
 }
+
+export function vaultFingerprint(ciphers: Cipher[]): string {
+  return "v2:" + JSON.stringify(ciphers.map((cipher) => ({
+    uri: cipher.login?.uris?.[0]?.decUri || '',
+    hasTotp: !!cipher.login?.decTotp,
+    id: cipher.id,
+    type: cipher.type,
+    revisionDate: cipher.revisionDate || '',
+    deletedDate: cipher.deletedDate || (cipher as { deletedAt?: string | null }).deletedAt || '',
+  })));
+}
