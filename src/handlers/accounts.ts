@@ -495,11 +495,11 @@ export async function handleGetPasswordHint(request: Request, env: Env): Promise
 
   const user = await storage.getUser(email);
   const hint = user?.status === 'active' ? normalizeMasterPasswordHint(user.masterPasswordHint) : null;
-  return jsonResponse({
-    object: 'passwordHint',
-    hasHint: !!hint,
-    masterPasswordHint: hint,
-  });
+  return jsonResponse(
+    { object: 'passwordHint', hasHint: !!hint, masterPasswordHint: hint },
+    200,
+    { 'Cache-Control': 'no-store' }
+  );
 }
 
 // GET /api/accounts/profile
