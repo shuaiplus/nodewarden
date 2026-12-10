@@ -183,7 +183,7 @@
 }
 
 .app-side {
-  @apply flex flex-col gap-2 border-r px-3 py-4;
+  @apply flex flex-col gap-2 border-e px-3 py-4;
   border-color: var(--line-soft);
 }
 
@@ -218,7 +218,7 @@
 }
 
 .side-group-trigger {
-  @apply flex w-full cursor-pointer items-center rounded-xl border border-transparent px-3 py-2.5 text-left transition;
+  @apply flex w-full cursor-pointer items-center rounded-xl border border-transparent px-3 py-2.5 text-start transition;
   gap: var(--space-2);
   background: transparent;
   font-size: var(--font-sm);
@@ -274,7 +274,7 @@
 }
 
 .side-subnav-inner {
-  @apply grid gap-1 overflow-hidden pl-4 pr-1;
+  @apply grid gap-1 overflow-hidden ps-4 pe-1;
 }
 
 .side-sub-link {
@@ -317,7 +317,7 @@
 }
 
 .nav-layout-menu {
-  @apply absolute bottom-[calc(100%+8px)] left-0 right-0 z-40 grid gap-1 rounded-2xl border p-1.5;
+  @apply absolute bottom-[calc(100%+8px)] inset-s-0 inset-e-0 z-40 grid gap-1 rounded-2xl border p-1.5;
   border-color: var(--line);
   background: var(--panel);
   box-shadow: var(--shadow-md);
@@ -326,7 +326,7 @@
 }
 
 .nav-layout-option {
-  @apply flex w-full cursor-pointer items-center gap-2.5 rounded-xl border border-transparent bg-transparent px-3 py-2.5 text-left transition;
+  @apply flex w-full cursor-pointer items-center gap-2.5 rounded-xl border border-transparent bg-transparent px-3 py-2.5 text-start transition;
   color: var(--text);
 }
 
@@ -436,7 +436,7 @@
 
 .auth-request-kv strong {
   color: var(--text);
-  text-align: right;
+  text-align: end;
 }
 
 .auth-request-fingerprint {
