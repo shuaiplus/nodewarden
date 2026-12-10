@@ -19,6 +19,7 @@ const localeFiles = [
   ['it', 'it.ts', 'it', 'Italian'],
   ['sv', 'sv.ts', 'sv', 'Swedish'],
   ['ja', 'ja.ts', 'ja', 'Japanese'],
+  ['ar', 'ar.ts', 'ar', 'Arabic'],
 ];
 
 function readLocale(fileName, variableName) {
