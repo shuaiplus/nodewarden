@@ -33,10 +33,9 @@
     "test:import-org-folder-filing": "tsx --test scripts/import-org-folder-filing.test.ts",
     "test:export-bitwarden-org": "tsx --test scripts/export-bitwarden-org.test.ts",
     "test:hide-password": "tsx --test scripts/hide-password.test.ts",
+    "test:org-hide-password-routes": "tsx --tsconfig webapp/tsconfig.json --import ./scripts/offline-workers-loader.mjs --test scripts/org-hide-password-routes.test.ts",
     "typecheck": "tsc --noEmit && tsc -p webapp/tsconfig.json --noEmit",
-
-    "test": "npm run typecheck && npm run i18n:validate && npm run test:config-compatibility && npm run test:two-factor-recovery && npm run test:web-crypto && npm run test:notifications-security && npm run test:organizations && npm run test:org-repo-sql && npm run test:org-crypto && npm run test:import-bitwarden-org && npm run test:import-org-folder-filing && npm run test:export-bitwarden-org && npm run test:hide-password && npm run test:vault-compatibility && npm run test:webauthn-connectors",
->>>>>>> 6f2cd73 (fixup! chore: add aggregate test script)
+    "test": "npm run typecheck && npm run i18n:validate && npm run test:config-compatibility && npm run test:two-factor-recovery && npm run test:web-crypto && npm run test:notifications-security && npm run test:organizations && npm run test:org-repo-sql && npm run test:org-crypto && npm run test:import-bitwarden-org && npm run test:import-org-folder-filing && npm run test:export-bitwarden-org && npm run test:hide-password && npm run test:org-hide-password-routes && npm run test:vault-compatibility && npm run test:webauthn-connectors",
     "deploy": "wrangler deploy",
     "deploy:kv": "node scripts/ensure-kv.cjs && wrangler deploy -c wrangler.kv.toml",
     "deploy:demo": "npm run build:demo && wrangler pages deploy dist --project-name nw-demo"

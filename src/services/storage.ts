@@ -801,7 +801,15 @@ export class StorageService {
     // access-resolved lookup.
     const personal = await this.getCipherForUser(id, userId);
     if (personal) return { cipher: personal, access: null };
-    return findStoredAccessibleOrgCipher(this.db, id, userId);
+    const result = await findStoredAccessibleOrgCipher(this.db, id, userId);
+    // Flags are set here, at the single load point, so that no handler can
+    // build a response for a hide-passwords member without them.
+    if (result?.access) {
+      result.cipher.collectionIds = result.access.accessibleCollectionIds;
+      result.cipher.edit = result.access.canEdit;
+      result.cipher.viewPassword = !result.access.hidePasswords;
+    }
+    return result;
   }
 
   async listAccessibleCiphersByIds(userId: string, ids: string[]): Promise<Array<{ cipher: Cipher; access: CipherAccessInfo | null }>> {
