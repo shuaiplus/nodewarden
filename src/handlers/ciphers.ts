@@ -1237,6 +1237,13 @@ export async function handleUpdateCipher(request: Request, env: Env, userId: str
     PreserveRevisionDate: _pascalPreserveRevisionDate,
     lastKnownRevisionDate: _lastKnownRevisionDate,
     LastKnownRevisionDate: _pascalLastKnownRevisionDate,
+    // Permission flags come from the access resolution, never from the client.
+    viewPassword: _viewPassword,
+    ViewPassword: _pascalViewPassword,
+    edit: _edit,
+    Edit: _pascalEdit,
+    collectionIds: _collectionIds,
+    CollectionIds: _pascalCollectionIds,
     ...cipherDataWithoutFlags
   } = cipherData;
   const cipher: Cipher = {
