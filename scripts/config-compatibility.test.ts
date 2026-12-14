@@ -10,3 +10,10 @@ test('config enables the official Bitwarden desktop settings dialog', () => {
   assert.equal(body.environment.vault, 'https://vault.example.test');
   assert.equal(body.object, 'config');
 });
+
+test('config enables native passkey provider flags for Bitwarden desktop', () => {
+  const body = buildConfigResponse('https://vault.example.test');
+
+  assert.equal(body.featureStates['macos-native-credential-sync'], true);
+  assert.equal(body.featureStates['windows-native-credential-sync'], true);
+});
