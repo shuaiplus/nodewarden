@@ -17,7 +17,8 @@ export type Locale =
   | 'it'
   | 'sv'
   | 'ja'
-  | 'ar';
+  | 'ar'
+  | 'vi';
 
 import enMessages from './i18n/locales/en';
 const LOCALE_STORAGE_KEY = 'nodewarden.locale';
@@ -37,6 +38,7 @@ export const AVAILABLE_LOCALES: readonly { value: Locale; label: string }[] = [
   { value: 'sv', label: 'Svenska' },
   { value: 'ja', label: '日本語' },
   { value: 'ar', label: 'العربية' },
+  { value: 'vi', label: 'Tiếng Việt' },
 ];
 
 let locale: Locale = resolveInitialLocale();
@@ -69,6 +71,7 @@ function resolveInitialLocale(): Locale {
       if (normalized.startsWith('sv')) return 'sv';
       if (normalized.startsWith('ja')) return 'ja';
       if (normalized.startsWith('ar')) return 'ar';
+      if (normalized.startsWith('vi')) return 'vi';
     }
   }
   return 'en';
@@ -87,6 +90,7 @@ const localeLoaders: Record<Locale, () => Promise<{ default: MessageTable }>> = 
   sv: () => import('./i18n/locales/sv'),
   ja: () => import('./i18n/locales/ja'),
   ar: () => import('./i18n/locales/ar'),
+  vi: () => import('./i18n/locales/vi'),
 };
 
 const RTL_LOCALES: ReadonlySet<Locale> = new Set<Locale>(['ar']);
