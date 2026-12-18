@@ -73,7 +73,7 @@
 }
 
 .not-found-star-box {
-  @apply absolute left-0 top-0 z-10 h-full w-full;
+  @apply absolute inset-s-0 top-0 z-10 h-full w-full;
 }
 
 .not-found-star-box-1 {
@@ -488,12 +488,12 @@
 }
 
 .standalone-title-row > .network-status-badge {
-  @apply absolute right-0 top-1/2;
+  @apply absolute inset-e-0 top-1/2;
   transform: translateY(-50%);
 }
 
 .offline-mode-notice {
-  @apply mb-4 flex items-start gap-3 rounded-xl border px-3.5 py-3 text-left text-sm leading-relaxed;
+  @apply mb-4 flex items-start gap-3 rounded-xl border px-3.5 py-3 text-start text-sm leading-relaxed;
   background: color-mix(in srgb, var(--warning) 10%, var(--panel));
   border-color: color-mix(in srgb, var(--warning) 42%, var(--line));
   color: var(--text);
@@ -545,7 +545,7 @@
 }
 
 .standalone-muted {
-  @apply text-left;
+  @apply text-start;
 }
 
 .jwt-warning-head {
@@ -568,7 +568,7 @@
 }
 
 .jwt-warning-list {
-  @apply m-0 pl-[18px] leading-[1.55];
+  @apply m-0 ps-[18px] leading-[1.55];
   color: #334155;
 }
 

@@ -851,7 +851,7 @@ const zhCN: Record<string, string> = {
   "txt_select_another_verification_method": "选择其他验证方式",
   "txt_select_two_step_login_method": "选择验证方式",
   "txt_two_step_passkeys": "通行密钥二步登录",
-  "txt_two_step_passkeys_help": "管理仅用于二步登录的通行密钥。",
+  "txt_two_step_passkeys_help": "如需直接登录，请添加账号通行密钥。两步验证的通行密钥在输入主密码后使用。",
   "txt_two_step_passkey_name_placeholder": "安全密钥",
   "txt_add_two_step_passkey": "添加通行密钥",
   "txt_two_step_passkey_added": "通行密钥二步登录已更新",
@@ -1457,7 +1457,9 @@ const zhCN: Record<string, string> = {
   "txt_auth_request_approved": "已批准设备登录",
   "txt_auth_request_denied": "已拒绝设备登录",
   "txt_auth_request_missing_public_key": "设备登录请求缺少公钥",
-  "txt_ip_address": "IP 地址"
+  "txt_ip_address": "IP 地址",
+  "txt_create_subfolder": "创建子文件夹",
+  "txt_nested_folder_help": "使用 / 创建多级目录，例如 工作/邮箱。请先创建父文件夹。重命名文件夹不会同时重命名其子文件夹。",
 };
 
 Object.assign(zhCN, {

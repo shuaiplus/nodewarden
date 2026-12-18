@@ -901,7 +901,7 @@ const zhTW: Record<string, string> = {
   "txt_select_another_verification_method": "選擇其他驗證方式",
   "txt_select_two_step_login_method": "選擇驗證方式",
   "txt_two_step_passkeys": "通行密鑰兩步驟登入",
-  "txt_two_step_passkeys_help": "管理僅用於兩步驟登入的通行密鑰。",
+  "txt_two_step_passkeys_help": "如需直接登入，請新增帳號通行密鑰。兩步驗證的通行密鑰在輸入主密碼後使用。",
   "txt_two_step_passkey_name_placeholder": "安全金鑰",
   "txt_add_two_step_passkey": "新增通行密鑰",
   "txt_two_step_passkey_added": "通行密鑰兩步驟登入已更新",
@@ -1539,7 +1539,9 @@ const zhTW: Record<string, string> = {
   "txt_open_vault": "開啟密碼庫",
   "txt_check_password_breach": "檢查外洩",
   "txt_password_not_found_in_breaches": "未在外洩密碼庫中發現",
-  "txt_password_security_check_failed": "無法完成外洩檢查。"
+  "txt_password_security_check_failed": "無法完成外洩檢查。",
+  "txt_create_subfolder": "建立子資料夾",
+  "txt_nested_folder_help": "使用 / 建立多層目錄，例如 工作/郵件。請先建立父資料夾。重新命名資料夾不會同時重新命名其子資料夾。",
 };
 
 export default zhTW;

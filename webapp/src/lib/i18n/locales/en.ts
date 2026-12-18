@@ -901,7 +901,7 @@ const en: Record<string, string> = {
   "txt_select_another_verification_method": "Select another verification method",
   "txt_select_two_step_login_method": "Select two-step login method",
   "txt_two_step_passkeys": "Passkey two-step login",
-  "txt_two_step_passkeys_help": "Manage passkeys used only for two-step login.",
+  "txt_two_step_passkeys_help": "To sign in directly, add an account passkey. Use a two-step verification passkey after entering your master password.",
   "txt_two_step_passkey_name_placeholder": "Security key",
   "txt_add_two_step_passkey": "Add passkey",
   "txt_two_step_passkey_added": "Passkey two-step login updated",
@@ -1507,7 +1507,9 @@ const en: Record<string, string> = {
   "txt_auth_request_approved": "Device login approved",
   "txt_auth_request_denied": "Device login denied",
   "txt_auth_request_missing_public_key": "Device login request is missing a public key",
-  "txt_ip_address": "IP address"
+  "txt_ip_address": "IP address",
+  "txt_create_subfolder": "Create subfolder",
+  "txt_nested_folder_help": "Use / to nest folders, e.g. Work/Email. Create the parent folder first. Renaming a folder does not rename its subfolders.",
 };
 
 Object.assign(en, {

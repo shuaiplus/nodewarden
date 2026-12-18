@@ -112,7 +112,6 @@ async function processAttachmentUpload(
   attachment: Attachment,
   cipherId: string
 ): Promise<Response> {
-  const storage = new StorageService(env.DB);
   const maxFileSize = getBlobStorageMaxBytes(env, LIMITS.attachment.maxFileSizeBytes);
   const upload = await parseDirectUploadPayload(request, {
     expectedSize: Number(attachment.size) || 0,
@@ -145,17 +144,12 @@ async function processAttachmentUpload(
     return errorResponse('Attachment storage is not configured', 500);
   }
 
-  if (upload.size !== attachment.size) {
-    attachment.size = upload.size;
-    attachment.sizeName = formatSize(upload.size);
-    await storage.saveAttachment(attachment);
-  }
-
-  const revisionInfo = await storage.updateCipherRevisionDate(cipherId);
-  if (revisionInfo) {
-    notifyVaultSyncForRequest(request, env, revisionInfo.userId, revisionInfo.revisionDate);
-    notifyCipherUpdateForRequest(request, env, cipher, revisionInfo.revisionDate);
-  }
+  // The metadata response already supplied the cipher revision used by the
+  // client. Uploading the bytes completes that attachment without editing it.
+  const storage = new StorageService(env.DB);
+  const revisionDate = await storage.updateRevisionDate(cipher.userId);
+  notifyVaultSyncForRequest(request, env, cipher.userId, revisionDate);
+  notifyCipherUpdateForRequest(request, env, cipher, revisionDate);
 
   return new Response(null, { status: 201 });
 }
@@ -507,9 +501,7 @@ export async function handleDeleteAttachment(
   const cipherResponse = cipherToResponse(updatedCipher!, attachments);
 
   return jsonResponse({
-    Cipher: cipherResponse,
     cipher: cipherResponse,
-    Object: 'deleteAttachment',
     object: 'deleteAttachment',
   });
 }

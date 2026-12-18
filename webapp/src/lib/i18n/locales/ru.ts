@@ -848,7 +848,7 @@ const ru: Record<string, string> = {
   "txt_select_another_verification_method": "Выбрать другой способ проверки",
   "txt_select_two_step_login_method": "Выберите способ двухэтапного входа",
   "txt_two_step_passkeys": "Двухэтапный вход с ключом доступа",
-  "txt_two_step_passkeys_help": "Управление ключами доступа, которые используются только для двухэтапного входа.",
+  "txt_two_step_passkeys_help": "Для прямого входа добавьте ключ доступа к аккаунту. Ключ двухэтапной проверки используется после ввода мастер-пароля.",
   "txt_two_step_passkey_name_placeholder": "Ключ безопасности",
   "txt_add_two_step_passkey": "Добавить ключ доступа",
   "txt_two_step_passkey_added": "Двухэтапный вход с ключом доступа обновлен",
@@ -1454,7 +1454,9 @@ const ru: Record<string, string> = {
   "txt_auth_request_update_failed": "Не удалось обновить запрос входа с устройства",
   "txt_auth_request_approved": "Вход с устройства подтвержден",
   "txt_auth_request_denied": "Вход с устройства отклонен",
-  "txt_auth_request_missing_public_key": "В запросе входа с устройства отсутствует открытый ключ"
+  "txt_auth_request_missing_public_key": "В запросе входа с устройства отсутствует открытый ключ",
+  "txt_create_subfolder": "Создать подпапку",
+  "txt_nested_folder_help": "Используйте / для вложенных папок, например Работа/Почта. Сначала создайте родительскую папку. Переименование папки не переименовывает её подпапки.",
 };
 
 Object.assign(ru, {

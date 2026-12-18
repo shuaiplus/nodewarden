@@ -31,7 +31,7 @@
 }
 
 select.input {
-  @apply py-0 pr-3.5;
+  @apply py-0 pe-3.5;
   line-height: 1.5;
   appearance: auto;
   -webkit-appearance: auto;
@@ -44,7 +44,7 @@ input[type='file'].input {
 }
 
 input[type='file'].input::file-selector-button {
-  @apply mr-2.5 h-8 cursor-pointer rounded-full border px-3 font-bold;
+  @apply me-2.5 h-8 cursor-pointer rounded-full border px-3 font-bold;
   background: #eef4ff;
   border-color: #9db8ea;
   color: #1f4ea0;
@@ -79,7 +79,7 @@ input[type='file'].input::file-selector-button:hover {
 }
 
 .password-wrap .input {
-  @apply pr-11;
+  @apply pe-11;
 }
 
 .input-action-wrap {
@@ -87,11 +87,11 @@ input[type='file'].input::file-selector-button:hover {
 }
 
 .input-action-wrap .input {
-  @apply pr-12;
+  @apply pe-12;
 }
 
 .input-icon-btn {
-  @apply absolute right-2 top-1/2 grid h-8 w-8 cursor-pointer place-items-center rounded-full border-0 bg-transparent text-slate-700 transition;
+  @apply absolute inset-e-2 top-1/2 grid h-8 w-8 cursor-pointer place-items-center rounded-full border-0 bg-transparent text-slate-700 transition;
   transform: translateY(-50%);
 }
 
@@ -106,12 +106,12 @@ input[type='file'].input::file-selector-button:hover {
 }
 
 .password-toggle {
-  @apply absolute right-2 top-1/2 grid cursor-pointer place-items-center border-0 bg-transparent text-blue-700 transition;
+  @apply absolute inset-e-2 top-1/2 grid cursor-pointer place-items-center border-0 bg-transparent text-blue-700 transition;
   transform: translateY(-50%);
 }
 
 .eye-btn {
-  @apply absolute right-2.5 top-1/2 grid h-8 w-8 cursor-pointer place-items-center border-0 bg-transparent text-slate-700 transition;
+  @apply absolute inset-e-2.5 top-1/2 grid h-8 w-8 cursor-pointer place-items-center border-0 bg-transparent text-slate-700 transition;
   transform: translateY(-50%);
 }
 

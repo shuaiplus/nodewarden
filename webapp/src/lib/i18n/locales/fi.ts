@@ -848,7 +848,7 @@ const fi: Record<string, string> = {
   "txt_select_another_verification_method": "Valitse toinen vahvistusmenetelmä",
   "txt_select_two_step_login_method": "Valitse kaksivaiheisen kirjautumisen menetelmä",
   "txt_two_step_passkeys": "Pääsyavain kaksivaiheisessa kirjautumisessa",
-  "txt_two_step_passkeys_help": "Hallitse pääsyavaimia, joita käytetään vain kaksivaiheiseen kirjautumiseen.",
+  "txt_two_step_passkeys_help": "Lisää tilin pääsyavain suoraa kirjautumista varten. Käytä kaksivaiheisen vahvistuksen pääsyavainta pääsalasanan syöttämisen jälkeen.",
   "txt_two_step_passkey_name_placeholder": "Suojausavain",
   "txt_add_two_step_passkey": "Lisää pääsyavain",
   "txt_two_step_passkey_added": "Pääsyavain kaksivaiheisessa kirjautumisessa päivitetty",
@@ -1454,7 +1454,9 @@ const fi: Record<string, string> = {
   "txt_auth_request_approved": "Laitteen kirjautuminen hyväksytty",
   "txt_auth_request_denied": "Laitteen kirjautuminen hylätty",
   "txt_auth_request_missing_public_key": "Laitekirjautumispyynnöstä puuttuu julkinen avain",
-  "txt_ip_address": "IP-osoite"
+  "txt_ip_address": "IP-osoite",
+  "txt_create_subfolder": "Luo alikansio",
+  "txt_nested_folder_help": "Luo sisäkkäisiä kansioita merkillä /, esim. Työ/Sähköposti. Luo ensin yläkansio. Kansion nimeäminen uudelleen ei nimeä sen alikansioita uudelleen.",
 };
 
 Object.assign(fi, {

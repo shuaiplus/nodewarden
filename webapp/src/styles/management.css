@@ -236,7 +236,7 @@
 }
 
 .backup-destination-item {
-  @apply grid w-full cursor-pointer gap-1.5 rounded-xl bg-white p-3 text-left;
+  @apply grid w-full cursor-pointer gap-1.5 rounded-xl bg-white p-3 text-start;
   border: 1px solid var(--line);
   transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
 }
@@ -345,7 +345,7 @@
 }
 
 .backup-inline-suffix {
-  @apply pointer-events-none absolute right-3 top-1/2 text-[13px] font-bold;
+  @apply pointer-events-none absolute inset-e-3 top-1/2 text-[13px] font-bold;
   transform: translateY(-50%);
   color: #64748b;
 }
@@ -402,7 +402,7 @@
 .backup-browser-head span:nth-child(2),
 .backup-browser-head span:nth-child(3),
 .backup-browser-head span:nth-child(4) {
-  text-align: right;
+  text-align: end;
 }
 
 .backup-browser-pagination {
@@ -424,7 +424,7 @@
 }
 
 .backup-browser-entry {
-  @apply inline-flex cursor-pointer items-center gap-2 border-0 bg-transparent p-0 text-left;
+  @apply inline-flex cursor-pointer items-center gap-2 border-0 bg-transparent p-0 text-start;
   color: #0f172a;
   min-width: 0;
 }
@@ -439,7 +439,7 @@
 }
 
 .backup-browser-meta {
-  @apply block text-right text-[13px];
+  @apply block text-end text-[13px];
   color: #64748b;
 }
 
@@ -474,7 +474,7 @@
   }
 
   .backup-browser-meta {
-    text-align: left;
+    text-align: start;
   }
 
   .backup-browser-actions {
@@ -538,11 +538,11 @@
 }
 
 .totp-secret-input {
-  padding-right: 84px;
+  padding-inline-end: 84px;
 }
 
 .totp-secret-actions {
-  @apply absolute right-2 top-1/2 inline-flex items-center gap-1;
+  @apply absolute inset-e-2 top-1/2 inline-flex items-center gap-1;
   transform: translateY(-50%);
 }
 
@@ -811,7 +811,7 @@
 }
 
 .settings-plain-steps {
-  @apply m-0 border-b pb-3 pl-5;
+  @apply m-0 border-b pb-3 ps-5;
   border-color: var(--line);
   color: var(--text);
 }
@@ -849,7 +849,7 @@
 }
 
 .dialog-close-btn {
-  @apply absolute right-3 top-3 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border-0 p-0;
+  @apply absolute inset-e-3 top-3 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border-0 p-0;
   background: transparent;
   color: var(--muted-strong);
   transition:
@@ -915,12 +915,12 @@
 }
 
 .input-leading-icon {
-  @apply pointer-events-none absolute left-3 top-1/2 -translate-y-1/2;
+  @apply pointer-events-none absolute inset-s-3 top-1/2 -translate-y-1/2;
   color: #64748b;
 }
 
 .log-search-input {
-  padding-left: 2.25rem;
+  padding-inline-start: 2.25rem;
 }
 
 .log-filter-actions {
@@ -933,7 +933,7 @@
 }
 
 .log-settings-popover {
-  @apply absolute right-3 z-30 grid gap-3 rounded-xl border p-3;
+  @apply absolute inset-e-3 z-30 grid gap-3 rounded-xl border p-3;
   top: calc(100% + 8px);
   width: min(390px, calc(100vw - 32px));
   border-color: var(--line);
@@ -1060,7 +1060,7 @@
 }
 
 .log-list {
-  @apply grid content-start gap-2 overflow-auto pr-0.5;
+  @apply grid content-start gap-2 overflow-auto pe-0.5;
   min-height: 0;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
@@ -1073,7 +1073,7 @@
 }
 
 .log-row {
-  @apply grid w-full cursor-pointer items-center gap-3 rounded-xl p-3 text-left;
+  @apply grid w-full cursor-pointer items-center gap-3 rounded-xl p-3 text-start;
   grid-template-columns: auto minmax(0, 1fr) auto;
   border: 1px solid var(--line);
   background: #ffffff;
@@ -1242,7 +1242,7 @@
   }
 
   .log-mobile-subhead .mobile-settings-back {
-    margin-right: auto;
+    margin-inline-end: auto;
   }
 
   .log-mobile-settings-trigger {
@@ -1321,8 +1321,8 @@
 
   .log-search-input {
     font-size: 14px;
-    padding-left: 2.15rem;
-    padding-right: 10px;
+    padding-inline-start: 2.15rem;
+    padding-inline-end: 10px;
   }
 
   .log-filter-form select.input {
@@ -1565,11 +1565,11 @@
 }
 
 .settings-category-panel .sensitive-action {
-  border-right: 0;
-  border-left: 0;
+  border-inline-end: 0;
+  border-inline-start: 0;
   border-radius: 0;
-  padding-right: 0;
-  padding-left: 0;
+  padding-inline-end: 0;
+  padding-inline-start: 0;
   background: transparent;
 }
 
@@ -1635,7 +1635,7 @@
 }
 
 .create-menu {
-  @apply absolute left-0 z-20 w-[220px] overflow-hidden rounded-xl border;
+  @apply absolute inset-s-0 z-20 w-[220px] overflow-hidden rounded-xl border;
   top: calc(100% + 6px);
   background: #fff;
   border-color: var(--line);
@@ -1645,7 +1645,7 @@
 }
 
 .create-menu-item {
-  @apply flex w-full cursor-pointer items-center gap-2 border-0 px-3 py-[11px] text-left font-semibold;
+  @apply flex w-full cursor-pointer items-center gap-2 border-0 px-3 py-[11px] text-start font-semibold;
   border: none;
   background: #fff;
   transition:
@@ -1690,7 +1690,7 @@
 }
 
 .website-match-select {
-  @apply h-12 py-2.5 pr-[30px] text-[13px] leading-[1.2];
+  @apply h-12 py-2.5 pe-[30px] text-[13px] leading-[1.2];
 }
 
 .website-match-select option {
@@ -1743,7 +1743,7 @@
 }
 
 .detail-delete-btn {
-  @apply ml-auto;
+  @apply ms-auto;
 }
 
 .send-options {
@@ -1869,6 +1869,7 @@
 
 .kv-line strong {
   overflow-wrap: anywhere;
+  unicode-bidi: plaintext;
 }
 
 .check-line {
@@ -1883,7 +1884,7 @@
 
 .table th,
 .table td {
-  text-align: left;
+  text-align: start;
   border-bottom: 1px solid var(--line);
   padding: 10px 8px;
   font-size: 14px;
@@ -2048,7 +2049,7 @@
 }
 
 .domain-rules-table {
-  @apply grid min-h-0 flex-1 content-start gap-2 overflow-auto pr-0.5;
+  @apply grid min-h-0 flex-1 content-start gap-2 overflow-auto pe-0.5;
   overflow-anchor: none;
 }
 
@@ -2144,7 +2145,7 @@
 .domain-rule-inline-input {
   width: 100%;
   min-width: 0;
-  padding-right: 52px;
+  padding-inline-end: 52px;
 }
 
 .domain-rule-inline-input.domain-rule-input-invalid {
@@ -2161,7 +2162,7 @@
 .domain-rule-operator {
   position: absolute;
   top: 50%;
-  right: -12px;
+  inset-inline-end: -12px;
   transform: translateY(-50%);
   color: var(--muted);
   font-weight: 700;
@@ -2179,7 +2180,7 @@
 
 .domain-rule-input-remove {
   @apply absolute top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full border-0 p-0;
-  right: 1rem;
+  inset-inline-end: 1rem;
   background: var(--panel-soft);
   color: var(--primary);
   transition:

@@ -848,7 +848,7 @@ const es: Record<string, string> = {
   "txt_select_another_verification_method": "Seleccionar otro método de verificación",
   "txt_select_two_step_login_method": "Seleccionar método de inicio de sesión en dos pasos",
   "txt_two_step_passkeys": "Inicio de sesión en dos pasos con clave de acceso",
-  "txt_two_step_passkeys_help": "Administra claves de acceso usadas solo para el inicio de sesión en dos pasos.",
+  "txt_two_step_passkeys_help": "Para iniciar sesión directamente, añade una clave de acceso de la cuenta. Usa una clave de verificación en dos pasos después de introducir tu contraseña maestra.",
   "txt_two_step_passkey_name_placeholder": "Llave de seguridad",
   "txt_add_two_step_passkey": "Agregar clave de acceso",
   "txt_two_step_passkey_added": "Inicio de sesión en dos pasos con clave de acceso actualizado",
@@ -1454,7 +1454,9 @@ const es: Record<string, string> = {
   "txt_auth_request_update_failed": "No se pudo actualizar la solicitud de inicio de sesión con dispositivo",
   "txt_auth_request_approved": "Inicio de sesión con dispositivo aprobado",
   "txt_auth_request_denied": "Inicio de sesión con dispositivo denegado",
-  "txt_auth_request_missing_public_key": "La solicitud de inicio de sesión con dispositivo no incluye una clave pública"
+  "txt_auth_request_missing_public_key": "La solicitud de inicio de sesión con dispositivo no incluye una clave pública",
+  "txt_create_subfolder": "Crear subcarpeta",
+  "txt_nested_folder_help": "Use / para anidar carpetas, p. ej. Trabajo/Correo. Cree primero la carpeta principal. Cambiar el nombre de una carpeta no cambia el de sus subcarpetas.",
 };
 
 Object.assign(es, {

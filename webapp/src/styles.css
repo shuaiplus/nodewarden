@@ -330,7 +330,7 @@ h4 {
 }
 
 .side-subnav-inner {
-  padding-left: 12px;
+  padding-inline-start: 12px;
 }
 
 .side-sub-link {
@@ -694,25 +694,25 @@ h4 {
 
 .route-stage,
 .sidebar {
-  margin-right: -4px;
-  padding-right: 4px;
+  margin-inline-end: -4px;
+  padding-inline-end: 4px;
 }
 
 .list-panel,
 .detail-col {
-  margin-right: -4px;
-  padding-right: 12px;
+  margin-inline-end: -4px;
+  padding-inline-end: 12px;
 }
 
 .log-list,
 .domain-rules-table {
-  margin-right: -4px;
-  padding-right: calc(0.125rem + 4px);
+  margin-inline-end: -4px;
+  padding-inline-end: calc(0.125rem + 4px);
 }
 
 .card.log-detail-panel {
-  margin-right: -4px;
-  padding-right: 18px;
+  margin-inline-end: -4px;
+  padding-inline-end: 18px;
 }
 
 .card h4,
@@ -1051,22 +1051,22 @@ textarea {
   .card.log-detail-panel,
   .domain-rules-table,
   .route-stage-fixed {
-    margin-right: 0;
+    margin-inline-end: 0;
     scrollbar-gutter: auto;
   }
 
   .route-stage,
   .sidebar {
-    padding-right: 0;
+    padding-inline-end: 0;
   }
 
   .log-list,
   .domain-rules-table {
-    padding-right: 0.125rem;
+    padding-inline-end: 0.125rem;
   }
 
   .card.log-detail-panel {
-    padding-right: 14px;
+    padding-inline-end: 14px;
   }
 
   .settings-modules-grid {
@@ -1078,8 +1078,8 @@ textarea {
   }
 
   .mobile-sidebar-sheet {
-    left: 8px;
-    right: 8px;
+    inset-inline-start: 8px;
+    inset-inline-end: 8px;
     border-radius: var(--radius-lg);
     border-color: var(--line);
     background: var(--panel);
@@ -1123,8 +1123,8 @@ textarea {
 
   .toast-stack {
     top: 10px;
-    left: 10px;
-    right: 10px;
+    inset-inline-start: 10px;
+    inset-inline-end: 10px;
     width: auto;
   }
 }
