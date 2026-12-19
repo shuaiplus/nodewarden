@@ -101,6 +101,15 @@ function normalizeOptionalId(value: unknown): string | null {
   return normalized ? normalized : null;
 }
 
+function readImportTimestamp(source: any, aliases: string[]): string | null {
+  const raw = readAliasedImportProp<unknown>(source, aliases);
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const time = Date.parse(trimmed);
+  return Number.isFinite(time) ? new Date(time).toISOString() : null;
+}
+
 async function runBatchInChunks(db: D1Database, statements: D1PreparedStatement[], chunkSize: number): Promise<void> {
   for (let i = 0; i < statements.length; i += chunkSize) {
     const chunk = statements.slice(i, i + chunkSize);
@@ -195,6 +204,8 @@ export async function handleCiphersImport(request: Request, env: Env, userId: st
     const fields = readAliasedImportProp<any[] | null>(c, ['fields', 'Fields']);
     const passwordHistory = readAliasedImportProp<any[] | null>(c, ['passwordHistory', 'PasswordHistory']);
     const key = readAliasedImportProp<string | null>(c, ['key', 'Key']);
+    const importedCreatedAt = readImportTimestamp(c, ['creationDate', 'CreationDate']);
+    const importedUpdatedAt = readImportTimestamp(c, ['revisionDate', 'RevisionDate']);
 
     const cipher: Cipher = {
       ...c,
@@ -266,8 +277,11 @@ export async function handleCiphersImport(request: Request, env: Env, userId: st
       driversLicense: driversLicense ?? null,
       passport: passport ?? null,
       key: key ?? null,
-      createdAt: now,
-      updatedAt: now,
+      // Exports (NodeWarden's own and Bitwarden's) carry the original timestamps. Keep them
+      // instead of resetting every imported item to the import time; fall back to "now"
+      // when a value is missing or not a parseable date.
+      createdAt: importedCreatedAt ?? now,
+      updatedAt: importedUpdatedAt ?? importedCreatedAt ?? now,
       archivedAt: null,
       deletedAt: null,
     };

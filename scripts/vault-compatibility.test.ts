@@ -8,7 +8,7 @@ import { cipherToResponse } from '../src/handlers/ciphers';
 import { bytesToBase64, encryptBw, decryptStr } from '../webapp/src/lib/crypto';
 import { decryptSingleCipher } from '../webapp/src/lib/decrypt-cipher';
 import { updateCipher, buildCipherImportPayload, repairCipherKeyMismatches } from '../webapp/src/lib/api/vault';
-import { importCipherToDraft } from '../webapp/src/lib/app-support';
+import { carryImportedTimestamps, importCipherToDraft } from '../webapp/src/lib/app-support';
 import { draftFromCipher } from '../webapp/src/components/vault/vault-page-helpers';
 import { t as translate } from '../webapp/src/lib/i18n';
 
@@ -436,4 +436,53 @@ test('automatic item-key repair preserves linked metadata and the intentional re
   assert.equal(await decryptStr(saved.name, itemEnc, itemMac), 'Initial title');
   assert.equal(await decryptStr(saved.fields![0].name!, itemEnc, itemMac), 'Linked username');
   assert.equal('lastKnownRevisionDate' in saved, false);
+});
+
+test('import keeps the timestamps of the source file and falls back to the import time when they are unusable', async (ctx) => {
+  const f = await fixture(ctx);
+  const before = Date.now();
+  const response = await f.route('/api/ciphers/import', 'POST', {
+    ciphers: [
+      { type: 1, name: await encrypt('From an export'),
+        login: { username: await encrypt('user'), password: await encrypt('secret'), passwordRevisionDate: '2024-02-03T10:00:00.000Z' },
+        creationDate: '2023-05-01T10:00:00.000Z', revisionDate: '2024-02-03T10:00:00.000Z' },
+      { type: 2, name: await encrypt('PascalCase with a creation date only'), secureNote: { type: 0 }, CreationDate: '2022-01-02T03:04:05.000Z' },
+      { type: 2, name: await encrypt('Without usable dates'), secureNote: { type: 0 }, creationDate: 'not a date', revisionDate: 42 },
+    ],
+    folders: [],
+    folderRelationships: [],
+  });
+  assert.equal(response.status, 200, await response.text());
+  const rows = f.sqlite
+    .prepare('SELECT name, created_at, updated_at, data FROM ciphers WHERE user_id = ? AND id != ? ORDER BY rowid')
+    .all(owner, id) as Array<{ name: string; created_at: string; updated_at: string; data: string }>;
+  assert.equal(rows.length, 3);
+
+  assert.equal(rows[0].created_at, '2023-05-01T10:00:00.000Z');
+  assert.equal(rows[0].updated_at, '2024-02-03T10:00:00.000Z');
+  assert.equal(JSON.parse(rows[0].data).login.passwordRevisionDate, '2024-02-03T10:00:00.000Z');
+
+  assert.equal(rows[1].created_at, '2022-01-02T03:04:05.000Z');
+  assert.equal(rows[1].updated_at, '2022-01-02T03:04:05.000Z');
+
+  const importedAt = Date.parse(rows[2].created_at);
+  assert.ok(Number.isFinite(importedAt) && importedAt >= before, 'an item without dates is stamped with the import time');
+  assert.equal(rows[2].updated_at, rows[2].created_at);
+});
+
+test('plaintext import carries the source timestamps into the payload that is sent to the server', async () => {
+  const source = { type: 1, name: 'Imported', creationDate: '2023-05-01T10:00:00.000Z', revisionDate: ' 2024-02-03T10:00:00.000Z ',
+    login: { username: 'user', password: 'secret', passwordRevisionDate: '2024-02-03T10:00:00.000Z' } };
+  const payload: any = await buildCipherImportPayload(session, importCipherToDraft(source, null));
+  assert.equal(payload.creationDate, undefined);
+  carryImportedTimestamps(payload, source);
+  assert.equal(payload.creationDate, '2023-05-01T10:00:00.000Z');
+  assert.equal(payload.revisionDate, '2024-02-03T10:00:00.000Z');
+  assert.equal(payload.login.passwordRevisionDate, '2024-02-03T10:00:00.000Z');
+
+  const unusable: any = await buildCipherImportPayload(session,
+    importCipherToDraft({ type: 2, name: 'Note', secureNote: { type: 0 }, creationDate: 'yesterday' }, null));
+  const before = JSON.stringify(unusable);
+  carryImportedTimestamps(unusable, { creationDate: 'yesterday', revisionDate: null });
+  assert.equal(JSON.stringify(unusable), before);
 });
