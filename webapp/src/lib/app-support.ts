@@ -188,6 +188,32 @@ function buildEmptyImportDraft(type: number): VaultDraft {
   };
 }
 
+function importedTimestamp(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  const time = Date.parse(trimmed);
+  return Number.isFinite(time) ? new Date(time).toISOString() : null;
+}
+
+/**
+ * Plaintext import rebuilds every item from a draft and re-encrypts it, so the timestamps
+ * of the source file never reach the server. Copy the three dates shown in the item
+ * history (created, last edited, password updated) from the source to the import payload.
+ * Missing or unparseable values are left untouched so the server falls back to "now".
+ */
+export function carryImportedTimestamps(payload: Record<string, unknown>, source: Record<string, unknown>): void {
+  const createdAt = importedTimestamp(source.creationDate ?? source.CreationDate);
+  const updatedAt = importedTimestamp(source.revisionDate ?? source.RevisionDate);
+  if (createdAt) payload.creationDate = createdAt;
+  if (updatedAt) payload.revisionDate = updatedAt;
+  const sourceLogin = (source.login ?? {}) as Record<string, unknown>;
+  const passwordRevisionDate = importedTimestamp(sourceLogin.passwordRevisionDate ?? sourceLogin.PasswordRevisionDate);
+  if (passwordRevisionDate && payload.login && typeof payload.login === 'object') {
+    (payload.login as Record<string, unknown>).passwordRevisionDate = passwordRevisionDate;
+  }
+}
+
 export function importCipherToDraft(cipher: Record<string, unknown>, folderId: string | null): VaultDraft {
   const type = Number(cipher.type || 1) || 1;
   const draft = buildEmptyImportDraft(type);

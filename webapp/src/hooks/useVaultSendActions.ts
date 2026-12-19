@@ -19,6 +19,7 @@ import { decryptSingleCipher } from '@/lib/decrypt-cipher';
 import { t } from '@/lib/i18n';
 import {
   buildPublicSendUrl,
+  carryImportedTimestamps,
   importCipherToDraft,
   looksLikeCipherString,
   summarizeImportResult,
@@ -1059,6 +1060,7 @@ export default function useVaultSendActions(options: UseVaultSendActionsOptions)
           const cipherPayload = await buildCipherImportPayload(session, draft);
           const sourceId = String(raw.id || '').trim();
           if (sourceId) cipherPayload.id = sourceId;
+          carryImportedTimestamps(cipherPayload, raw);
           nextPayload.ciphers.push(cipherPayload);
         }
 
