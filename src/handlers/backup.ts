@@ -13,7 +13,6 @@ import {
   type BackupDestinationRecord,
   type BackupSettingsInput,
   type BackupSettings,
-  type WebDavBackupDestination,
   getBackupLocalDateKey,
   getDefaultBackupSettings,
   getBackupSettingsRepairState,
@@ -43,6 +42,7 @@ import {
   pruneRemoteBackupArchives,
   uploadBackupArchive,
 } from '../services/backup-uploader';
+import { getRemoteAttachmentSyncBatchSize } from '../services/backup-attachment-batch';
 import { StorageService } from '../services/storage';
 import { AuthService } from '../services/auth';
 import { auditRequestMetadata, writeAuditEvent } from '../services/audit-events';
@@ -162,36 +162,7 @@ interface RemoteAttachmentIndexPayload {
   blobs: Record<string, { sizeBytes: number; updatedAt: string }>;
 }
 
-const REMOTE_ATTACHMENT_SYNC_EXTERNAL_SUBREQUEST_LIMIT = 50;
-const REMOTE_ATTACHMENT_SYNC_SUBREQUEST_RESERVE = 6;
-const REMOTE_ATTACHMENT_SYNC_MAX_WEB_DAV_BATCH_SIZE = 18;
-const REMOTE_ATTACHMENT_SYNC_MAX_S3_BATCH_SIZE = 40;
 const REMOTE_ATTACHMENT_RESTORE_BATCH_SIZE = 40;
-
-function countRemotePathSegments(value: string): number {
-  return String(value || '').replace(/\\/g, '/').split('/').filter(Boolean).length;
-}
-
-function getRemoteAttachmentSyncBatchSize(destination: BackupDestinationRecord): number {
-  if (destination.type === 's3') {
-    return REMOTE_ATTACHMENT_SYNC_MAX_S3_BATCH_SIZE;
-  }
-
-  const remotePath = String((destination.destination as WebDavBackupDestination).remotePath || '');
-  const fixedWebDavDirectoryCalls = countRemotePathSegments(remotePath) + 1; // remotePath plus the shared "attachments" dir.
-  const available = REMOTE_ATTACHMENT_SYNC_EXTERNAL_SUBREQUEST_LIMIT
-    - REMOTE_ATTACHMENT_SYNC_SUBREQUEST_RESERVE
-    - fixedWebDavDirectoryCalls;
-
-  if (available < 2) {
-    throw new Error('WebDAV remote backup path is too deep for safe attachment batching');
-  }
-
-  return Math.max(1, Math.min(
-    REMOTE_ATTACHMENT_SYNC_MAX_WEB_DAV_BATCH_SIZE,
-    Math.floor(available / 2)
-  ));
-}
 
 async function loadRemoteAttachmentIndex(session: RemoteBackupTransferSession): Promise<Map<string, number>> {
   try {
