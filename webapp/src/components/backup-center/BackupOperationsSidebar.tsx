@@ -1,7 +1,6 @@
 import { Download, FileUp } from 'lucide-preact';
 import { useEffect, useState } from 'preact/hooks';
 import type { RecommendedProvider } from '@/lib/backup-recommendations';
-import { hasLinkedStorages } from '@/lib/backup-recommendations';
 import { t } from '@/lib/i18n';
 import { BackupIncludeAttachmentsField } from './BackupIncludeAttachmentsField';
 
@@ -98,16 +97,6 @@ export function BackupOperationsSidebar(props: BackupOperationsSidebarProps) {
                     <span className="backup-destination-name">{provider.name}</span>
                     <span className="backup-destination-meta">{provider.capacity}</span>
                   </span>
-                  {hasLinkedStorages(provider) && provider.linkedStorages.length ? (
-                    <span className="backup-recommendation-linked">
-                      {provider.linkedStorages.map((storage) => (
-                        <span key={`${provider.id}-${storage.name}`} className="backup-recommendation-linked-item">
-                          <span>{storage.name}</span>
-                          <span>{storage.capacity}</span>
-                        </span>
-                      ))}
-                    </span>
-                  ) : null}
                 </button>
               ))}
             </div>

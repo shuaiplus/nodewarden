@@ -169,15 +169,6 @@
   @apply flex items-center justify-between gap-3;
 }
 
-.backup-recommendation-linked {
-  @apply grid gap-1;
-}
-
-.backup-recommendation-linked-item {
-  @apply flex items-center justify-between gap-3 text-xs;
-  color: #475467;
-}
-
 .backup-recommendation-card {
   @apply grid gap-3 rounded-xl p-3.5;
   border: 1px solid var(--line);
