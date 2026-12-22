@@ -1,9 +1,11 @@
 import { Download, FileArchive, FolderOpen, FolderUp, RefreshCw, RotateCcw, Trash2 } from 'lucide-preact';
+import { isManagedBackupArchive } from '@shared/backup-deletion';
 import type { RemoteBackupBrowserResponse } from '@/lib/api/backup';
 import { formatBytes, formatDateTime, isZipCandidate } from '@/lib/backup-center';
 import { t } from '@/lib/i18n';
 
 interface RemoteBackupBrowserProps {
+  isB2: boolean;
   canBrowse: boolean;
   destinationIsSaved: boolean;
   disableWhileBusy: boolean;
@@ -134,10 +136,12 @@ export function RemoteBackupBrowser(props: RemoteBackupBrowserProps) {
                             <RotateCcw size={14} className="btn-icon" />
                             {props.restoringRemotePath === item.path ? t('txt_backup_restoring') : t('txt_backup_remote_restore')}
                           </button>
-                          <button type="button" className="btn btn-danger small" disabled={props.disableWhileBusy || props.deletingRemotePath === item.path} onClick={() => props.onPromptDelete(item.path)}>
-                            <Trash2 size={14} className="btn-icon" />
-                            {props.deletingRemotePath === item.path ? t('txt_backup_remote_deleting') : t('txt_delete')}
-                          </button>
+                          {(!props.isB2 || isManagedBackupArchive(item.path)) && (
+                            <button type="button" className="btn btn-danger small" disabled={props.disableWhileBusy || props.deletingRemotePath === item.path} onClick={() => props.onPromptDelete(item.path)}>
+                              <Trash2 size={14} className="btn-icon" />
+                              {props.deletingRemotePath === item.path ? t('txt_backup_remote_deleting') : t('txt_delete')}
+                            </button>
+                          )}
                         </>
                       ) : null}
                     </div>

@@ -1,3 +1,4 @@
+import { isBackblazeB2, isManagedBackupArchive } from '../../shared/backup-deletion';
 import {
   BackupDestinationRecord,
   BackupDestinationType,
@@ -9,6 +10,7 @@ import {
 export interface BackupUploadResult {
   provider: BackupDestinationType;
   remotePath: string;
+  versionId?: string;
 }
 
 export interface RemoteBackupItem {
@@ -104,7 +106,7 @@ function sortRemoteItems(items: RemoteBackupItem[]): RemoteBackupItem[] {
 }
 
 function decodeXmlText(value: string): string {
-  return value.replace(/&(amp|lt|gt|quot|#39);/g, (_match, entity) => {
+  return value.replace(/&(amp|lt|gt|quot|apos|#\d+|#x[\da-fA-F]+);/g, (_match, entity: string) => {
     switch (entity) {
       case 'amp':
         return '&';
@@ -114,10 +116,10 @@ function decodeXmlText(value: string): string {
         return '>';
       case 'quot':
         return '"';
-      case '#39':
+      case 'apos':
         return "'";
       default:
-        return _match;
+        return String.fromCodePoint(entity.startsWith('#x') ? parseInt(entity.slice(2), 16) : Number(entity.slice(1)));
     }
   });
 }
@@ -137,10 +139,10 @@ function extractXmlBlocks(xml: string, tagName: string): string[] {
   return blocks;
 }
 
-function extractXmlFirst(xml: string, tagName: string): string | null {
+function extractXmlFirst(xml: string, tagName: string, trim = true): string | null {
   const pattern = new RegExp(`<(?:[^:>]+:)?${tagName}\\b[^>]*>([\\s\\S]*?)</(?:[^:>]+:)?${tagName}>`, 'i');
   const match = xml.match(pattern);
-  return match?.[1] ? decodeXmlText(match[1].trim()) : null;
+  return match?.[1] ? decodeXmlText(trim ? match[1].trim() : match[1]) : null;
 }
 
 async function sha256Hex(value: Uint8Array | string): Promise<string> {
@@ -160,13 +162,13 @@ function toBasicAuthHeader(username: string, password: string): string {
   return `Basic ${token}`;
 }
 
+function encodeS3Component(value: string): string {
+  return encodeURIComponent(value).replace(/[!'()*]/g, (ch) => '%' + ch.charCodeAt(0).toString(16).toUpperCase());
+}
+
 function buildCanonicalQueryString(url: URL): string {
-  const params = Array.from(url.searchParams.entries()).sort(([aKey, aValue], [bKey, bValue]) => {
-    if (aKey === bKey) return aValue.localeCompare(bValue);
-    return aKey.localeCompare(bKey);
-  });
-  return params
-    .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value)}`)
+  return Array.from(url.searchParams, ([key, value]) => `${encodeS3Component(key)}=${encodeS3Component(value)}`)
+    .sort()
     .join('&');
 }
 
@@ -189,7 +191,7 @@ async function buildAwsV4Authorization(
   const canonicalRequest = [
     method.toUpperCase(),
     url.pathname || '/',
-    buildCanonicalQueryString(url),
+    url.search.slice(1),
     `${canonicalHeaders}\n`,
     signedHeaders,
     payloadHashHex,
@@ -486,11 +488,13 @@ function s3BucketBaseUrl(config: S3BackupDestination): URL {
 }
 
 function s3ObjectUrl(config: S3BackupDestination, objectKey: string): URL {
-  return new URL(`${s3BucketBaseUrl(config).toString().replace(/\/+$/, '')}/${encodePathSegments(objectKey)}`);
+  const path = objectKey.split('/').filter(Boolean).map(encodeS3Component).join('/');
+  return new URL(`${s3BucketBaseUrl(config).toString().replace(/\/+$/, '')}/${path}`);
 }
 
 function normalizeS3ObjectKey(config: S3BackupDestination, relativePath: string): string {
-  return buildJoinedPath(config.rootPath, normalizeRelativePath(relativePath));
+  const root = isBackblazeB2(config) ? normalizeRelativePath(config.rootPath) : config.rootPath;
+  return buildJoinedPath(root, normalizeRelativePath(relativePath));
 }
 
 async function signedS3Request(
@@ -509,9 +513,12 @@ async function signedS3Request(
   };
   if (method === 'PUT') headers['content-type'] = contentType || 'application/octet-stream';
 
+  // Sign exactly the encoded query we send, including opaque B2 version IDs and cursors.
+  const requestUrl = new URL(url.href);
+  requestUrl.search = buildCanonicalQueryString(url);
   const authorization = await buildAwsV4Authorization(
     method,
-    url,
+    requestUrl,
     headers,
     payloadHashHex,
     config.accessKeyId,
@@ -519,7 +526,7 @@ async function signedS3Request(
     config.region || 'auto'
   );
 
-  return fetch(url, {
+  return fetch(requestUrl, {
     method,
     headers: {
       Authorization: authorization,
@@ -536,7 +543,7 @@ async function putToS3(
   relativePath: string,
   bytes: Uint8Array,
   options: RemoteBackupFilePutOptions = {}
-): Promise<void> {
+): Promise<string | undefined> {
   const objectKey = normalizeS3ObjectKey(config, relativePath);
   const url = s3ObjectUrl(config, objectKey);
   const response = await signedS3Request(config, 'PUT', url, bytes, options.contentType);
@@ -544,21 +551,24 @@ async function putToS3(
   if (!response.ok) {
     throw new Error(`S3 upload failed: ${response.status}`);
   }
+  return response.headers.get('x-amz-version-id') || undefined;
 }
 
 async function uploadToS3(config: S3BackupDestination, archive: Uint8Array, fileName: string): Promise<BackupUploadResult> {
-  await putToS3(config, fileName, archive, { contentType: 'application/zip' });
+  const versionId = await putToS3(config, fileName, archive, { contentType: 'application/zip' });
   return {
     provider: 's3',
     remotePath: normalizeS3ObjectKey(config, fileName),
+    ...(versionId ? { versionId } : {}),
   };
 }
 
 async function listS3Entries(config: S3BackupDestination, relativePath: string): Promise<RemoteBackupListResult> {
   const currentPath = normalizeRelativePath(relativePath);
+  const b2 = isBackblazeB2(config);
   const targetPrefixBase = normalizeS3ObjectKey(config, currentPath);
   const targetPrefix = trimSlashes(targetPrefixBase) ? `${trimSlashes(targetPrefixBase)}/` : '';
-  const rootPrefix = trimSlashes(config.rootPath);
+  const rootPrefix = normalizeS3ObjectKey(config, '');
   const items: RemoteBackupItem[] = [];
   let continuationToken = '';
 
@@ -600,7 +610,8 @@ async function listS3Entries(config: S3BackupDestination, relativePath: string):
     }
 
     for (const content of extractXmlBlocks(xml, 'Contents')) {
-      const fullKey = trimSlashes(extractXmlFirst(content, 'Key') || '');
+      const key = extractXmlFirst(content, 'Key', false) || '';
+      const fullKey = b2 ? key : trimSlashes(key.trim());
       if (!fullKey || (targetPrefix && fullKey === trimSlashes(targetPrefix))) continue;
       const relative = rootPrefix
         ? fullKey.startsWith(`${rootPrefix}/`)
@@ -608,6 +619,7 @@ async function listS3Entries(config: S3BackupDestination, relativePath: string):
           : ''
         : fullKey;
       const normalizedRelative = trimSlashes(relative);
+      if (b2 && normalizedRelative !== relative) continue;
       if (!normalizedRelative || (parentPath(normalizedRelative) || '') !== currentPath) continue;
       items.push({
         path: normalizedRelative,
@@ -652,13 +664,77 @@ async function downloadFromS3(config: S3BackupDestination, relativePath: string)
   };
 }
 
-async function deleteFromS3(config: S3BackupDestination, relativePath: string): Promise<void> {
-  const objectKey = normalizeS3ObjectKey(config, relativePath);
+const B2_DELETE_INCOMPLETE = 'B2 backup version deletion incomplete';
+
+async function listB2Versions(config: S3BackupDestination, objectKey: string): Promise<string[]> {
+  const historical: string[] = [];
+  let current: string | null = null;
+  const cursors = new Set<string>();
+  const url = s3BucketBaseUrl(config);
+  url.searchParams.set('versions', '');
+  url.searchParams.set('prefix', objectKey);
+
+  while (true) {
+    const response = await signedS3Request(config, 'GET', url);
+    if (!response.ok) throw new Error(`S3 listing failed: ${response.status}`);
+    const [list] = extractXmlBlocks(await response.text(), 'ListVersionsResult');
+    if (!list) throw new Error(B2_DELETE_INCOMPLETE);
+
+    // A prefix match can also return other objects. Keys and markers are opaque.
+    const entries = [...extractXmlBlocks(list, 'Version'), ...extractXmlBlocks(list, 'DeleteMarker')];
+    const tags = list.match(/<\/?(?:[\w.-]+:)?(?:Version|DeleteMarker)\b/gi);
+    if ((tags?.length || 0) !== entries.length * 2) throw new Error(B2_DELETE_INCOMPLETE);
+    for (const block of entries) {
+      const key = extractXmlFirst(block, 'Key', false);
+      if (!key) throw new Error(B2_DELETE_INCOMPLETE);
+      if (key !== objectKey) continue;
+      const id = extractXmlFirst(block, 'VersionId', false);
+      const latest = extractXmlFirst(block, 'IsLatest');
+      if (!id || (latest !== 'true' && latest !== 'false')) throw new Error(B2_DELETE_INCOMPLETE);
+      if (latest === 'true') {
+        if (current) throw new Error(B2_DELETE_INCOMPLETE);
+        current = id;
+      } else {
+        historical.push(id);
+      }
+    }
+
+    const truncated = extractXmlFirst(list, 'IsTruncated');
+    if (truncated === 'false') break;
+    const keyMarker = extractXmlFirst(list, 'NextKeyMarker', false);
+    const versionMarker = extractXmlFirst(list, 'NextVersionIdMarker', false);
+    if (truncated !== 'true' || !keyMarker || !versionMarker) throw new Error(B2_DELETE_INCOMPLETE);
+    url.searchParams.set('key-marker', keyMarker);
+    url.searchParams.set('version-id-marker', versionMarker);
+    if (cursors.has(url.search)) throw new Error(B2_DELETE_INCOMPLETE);
+    cursors.add(url.search);
+  }
+
+  // Never expose an older version by removing the current object or hide marker first.
+  if (!current && historical.length) throw new Error(B2_DELETE_INCOMPLETE);
+  if (current) historical.push(current);
+  return historical;
+}
+
+async function deleteS3Object(config: S3BackupDestination, objectKey: string, versionId?: string): Promise<void> {
   const url = s3ObjectUrl(config, objectKey);
+  if (versionId) url.searchParams.set('versionId', versionId);
   const response = await signedS3Request(config, 'DELETE', url);
   if (!response.ok && response.status !== 404) {
     throw new Error(`S3 delete failed: ${response.status}`);
   }
+}
+
+async function deleteFromS3(config: S3BackupDestination, relativePath: string): Promise<void> {
+  const objectKey = normalizeS3ObjectKey(config, relativePath);
+  if (!isBackblazeB2(config)) return deleteS3Object(config, objectKey);
+  if (!isManagedBackupArchive(relativePath)) throw new Error('Invalid remote backup path');
+
+  // Finish pagination before mutating the listing. Concurrent writes are not part of this deletion.
+  const versions = await listB2Versions(config, objectKey);
+  if (!versions.length) return;
+  for (const id of versions) await deleteS3Object(config, objectKey, id);
+  if ((await listB2Versions(config, objectKey)).length) throw new Error(B2_DELETE_INCOMPLETE);
 }
 
 async function existsInS3(config: S3BackupDestination, relativePath: string): Promise<boolean> {
@@ -697,6 +773,7 @@ interface ConfiguredDestinationAdapter {
 export interface RemoteBackupTransferSession {
   provider: BackupDestinationType;
   uploadArchive(archive: Uint8Array, fileName: string): Promise<BackupUploadResult>;
+  rollbackArchive(fileName: string, upload: BackupUploadResult): Promise<void>;
   putFile(relativePath: string, bytes: Uint8Array, options?: RemoteBackupFilePutOptions): Promise<void>;
   list(relativePath: string): Promise<RemoteBackupListResult>;
   download(relativePath: string): Promise<RemoteBackupFile>;
@@ -728,7 +805,9 @@ function resolveConfiguredDestinationAdapter(
       provider: 's3',
       config: destination.destination as S3BackupDestination,
       upload: (config, archive, fileName) => uploadToS3(config as S3BackupDestination, archive, fileName),
-      putFile: (config, relativePath, bytes, options) => putToS3(config as S3BackupDestination, relativePath, bytes, options),
+      putFile: async (config, relativePath, bytes, options) => {
+        await putToS3(config as S3BackupDestination, relativePath, bytes, options);
+      },
       list: (config, relativePath) => listS3Entries(config as S3BackupDestination, relativePath),
       download: (config, relativePath) => downloadFromS3(config as S3BackupDestination, relativePath),
       deleteFile: (config, relativePath) => deleteFromS3(config as S3BackupDestination, relativePath),
@@ -755,19 +834,29 @@ export function createRemoteBackupTransferSession(destination: BackupDestination
 
   return {
     provider: adapter.provider,
-    uploadArchive: async (archive: Uint8Array, fileName: string) => {
+    uploadArchive: async (archive, fileName) => {
+      if (adapter.provider === 's3') return adapter.upload(adapter.config, archive, normalizeRelativePath(fileName));
       await putFile(fileName, archive, { contentType: 'application/zip' });
-      return {
-        provider: adapter.provider,
-        remotePath: adapter.provider === 'webdav'
-          ? buildJoinedPath((adapter.config as WebDavBackupDestination).remotePath, fileName)
-          : normalizeS3ObjectKey(adapter.config as S3BackupDestination, fileName),
-      };
+      return { provider: adapter.provider, remotePath: buildJoinedPath((adapter.config as WebDavBackupDestination).remotePath, fileName) };
+    },
+    rollbackArchive: async (fileName, upload) => {
+      if ('endpoint' in adapter.config && isBackblazeB2(adapter.config)) {
+        const key = normalizeS3ObjectKey(adapter.config, fileName);
+        if (!isManagedBackupArchive(fileName) || !upload.versionId || upload.remotePath !== key) {
+          throw new Error(B2_DELETE_INCOMPLETE);
+        }
+        return deleteS3Object(adapter.config, key, upload.versionId);
+      }
+      // Retain best-effort cleanup on providers with ordinary object deletion.
+      await adapter.deleteFile(adapter.config, normalizeRelativePath(fileName)).catch(() => undefined);
     },
     putFile,
     list: async (relativePath: string) => adapter.list(adapter.config, relativePath),
     download: async (relativePath: string) => adapter.download(adapter.config, relativePath),
-    deleteFile: async (relativePath: string) => adapter.deleteFile(adapter.config, normalizeRelativePath(relativePath)),
+    deleteFile: async (relativePath: string) => {
+      const path = isBackblazeB2(adapter.config) ? relativePath : normalizeRelativePath(relativePath);
+      await adapter.deleteFile(adapter.config, path);
+    },
     exists: async (relativePath: string) => adapter.exists(adapter.config, normalizeRelativePath(relativePath)),
     stat: async (relativePath: string) => adapter.stat(adapter.config, normalizeRelativePath(relativePath)),
   };
@@ -790,8 +879,8 @@ export async function downloadRemoteBackupFile(destination: BackupDestinationRec
 }
 
 export async function deleteRemoteBackupFile(destination: BackupDestinationRecord, relativePath: string): Promise<void> {
-  const normalized = ensureRemoteRestoreCandidate(relativePath);
-  await createRemoteBackupTransferSession(destination).deleteFile(normalized);
+  ensureRemoteRestoreCandidate(relativePath);
+  await createRemoteBackupTransferSession(destination).deleteFile(relativePath);
 }
 
 export async function remoteBackupFileExists(destination: BackupDestinationRecord, relativePath: string): Promise<boolean> {
@@ -829,8 +918,9 @@ export async function pruneRemoteBackupArchives(
   if (retentionCount === null) return 0;
   const adapter = resolveConfiguredDestinationAdapter(destination);
   const listing = await adapter.list(adapter.config, '');
+  const b2 = isBackblazeB2(adapter.config);
   const backupFiles = listing.items
-    .filter((item) => !item.isDirectory && isBackupArchiveName(item.name))
+    .filter((item) => !item.isDirectory && (b2 ? isManagedBackupArchive(item.path) : isBackupArchiveName(item.name)))
     .sort((a, b) => compareBackupItemsByRecency(a, b, preferredFileName));
   if (backupFiles.length <= retentionCount) return 0;
   for (const item of backupFiles.slice(retentionCount)) {

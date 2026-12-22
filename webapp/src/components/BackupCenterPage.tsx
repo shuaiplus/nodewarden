@@ -1,5 +1,6 @@
 import { createPortal } from 'preact/compat';
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { isBackblazeB2 } from '@shared/backup-deletion';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import {
   type AdminBackupImportResponse,
@@ -17,6 +18,7 @@ import {
   compareRemoteItems,
   createDraftBackupSettings,
   createDraftDestinationRecord,
+  getCleanupWarning,
   getDestinationById,
   getFirstVisibleDestinationId,
   getRemoteBrowserCacheKey,
@@ -224,6 +226,7 @@ export default function BackupCenterPage(props: BackupCenterPageProps) {
   const visibleDestinations = getVisibleDestinations(settings);
   const selectedDestination = getDestinationById(settings, selectedDestinationId);
   const savedSelectedDestination = getDestinationById(savedSettings, selectedDestinationId);
+  const savedDestinationIsB2 = isBackblazeB2(savedSelectedDestination?.destination);
   const selectedDestinationIsSaved = !!savedSelectedDestination;
   const disableWhileBusy = exporting || importing || savingSettings || runningRemoteBackup || backupPasswordSubmitting;
   const currentRemoteBrowserPath = savedSelectedDestination ? (remoteBrowserPathByDestination[savedSelectedDestination.id] || '') : '';
@@ -731,7 +734,9 @@ export default function BackupCenterPage(props: BackupCenterPageProps) {
       setSettings(result.settings);
       setSelectedDestinationId(selectedDestination.id);
       await loadRemoteBrowser(selectedDestination.id, currentRemoteBrowserPath, { force: true });
-      props.onNotify('success', t('txt_backup_remote_run_success_verified', { name: result.result.fileName }));
+      const warning = getCleanupWarning(getDestinationById(result.settings, selectedDestination.id)?.runtime);
+      if (warning) props.onNotify('warning', warning);
+      else props.onNotify('success', t('txt_backup_remote_run_success_verified', { name: result.result.fileName }));
       return true;
     } catch (error) {
       showActionError(error, t('txt_backup_remote_run_failed'));
@@ -983,6 +988,7 @@ export default function BackupCenterPage(props: BackupCenterPageProps) {
         selectedRecommendedProvider={selectedRecommendedProvider}
         selectedDestination={selectedDestination}
         selectedDestinationIsSaved={selectedDestinationIsSaved}
+        savedDestinationIsB2={savedDestinationIsB2}
         canRunSelectedDestination={canRunSelectedDestination}
         canBrowseSelectedDestination={canBrowseSelectedDestination}
         disableWhileBusy={disableWhileBusy}
@@ -1201,7 +1207,9 @@ export default function BackupCenterPage(props: BackupCenterPageProps) {
       <ConfirmDialog
         open={confirmRemoteDeleteOpen}
         title={t('txt_delete')}
-        message={t('txt_backup_remote_delete_confirm_message', { name: pendingRemoteDeletePath.split('/').pop() || pendingRemoteDeletePath })}
+        message={t(savedDestinationIsB2 ? 'txt_backup_b2_delete_confirm_message' : 'txt_backup_remote_delete_confirm_message', {
+          name: pendingRemoteDeletePath.split('/').pop() || pendingRemoteDeletePath,
+        })}
         confirmText={t('txt_delete')}
         cancelText={t('txt_cancel')}
         confirmDisabled={!!deletingRemotePath}

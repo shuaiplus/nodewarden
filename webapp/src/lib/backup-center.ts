@@ -7,7 +7,7 @@ import {
   createDefaultBackupSettings,
 } from '@shared/backup-schema';
 import type { RemoteBackupBrowserResponse, RemoteBackupItem } from './api/backup';
-import { t } from './i18n';
+import { t, translateServerError } from './i18n';
 
 export interface PersistedRemoteBrowserState {
   cache: Record<string, RemoteBackupBrowserResponse>;
@@ -89,6 +89,11 @@ export function formatBytes(value: number | null | undefined): string {
 export function isReplaceRequiredError(error: unknown): boolean {
   const message = error instanceof Error ? String(error.message || '') : '';
   return message.toLowerCase().includes('fresh instance');
+}
+
+export function getCleanupWarning(runtime?: BackupRuntimeState): string {
+  const error = runtime?.lastCleanupError;
+  return error ? t('txt_backup_cleanup_warning', { error: translateServerError(error, error) }) : '';
 }
 
 export function isZipCandidate(item: RemoteBackupItem): boolean {

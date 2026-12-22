@@ -44,6 +44,7 @@ export interface BackupRuntimeState {
   lastSuccessAt: string | null;
   lastErrorAt: string | null;
   lastErrorMessage: string | null;
+  lastCleanupError?: string | null;
   lastUploadedFileName: string | null;
   lastUploadedSizeBytes: number | null;
   lastUploadedDestination: string | null;

@@ -177,6 +177,7 @@ export function translateServerError(message: string | null | undefined, fallbac
     'The client copy of this cipher is out of date. Resync the client and try again.': 'txt_item_changed_elsewhere',
     'Another backup or restore run is already in progress': 'txt_backup_error_another_backup_or_restore_running',
     'Another backup run is already in progress': 'txt_backup_error_another_backup_running',
+    'B2 backup version deletion incomplete': 'txt_backup_b2_delete_incomplete',
     'Backup archive upload failed': 'txt_backup_error_archive_upload_failed',
     'Backup attachment blob is invalid': 'txt_backup_error_attachment_blob_invalid',
     'Backup attachment blob is required': 'txt_backup_error_attachment_blob_required',

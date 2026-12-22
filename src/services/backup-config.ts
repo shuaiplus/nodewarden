@@ -383,6 +383,7 @@ function normalizeRuntime(value: unknown): BackupRuntimeState {
     lastSuccessAt: asIso(source.lastSuccessAt),
     lastErrorAt: asIso(source.lastErrorAt),
     lastErrorMessage: asTrimmedString(source.lastErrorMessage) || null,
+    lastCleanupError: asTrimmedString(source.lastCleanupError) || null,
     lastUploadedFileName: asTrimmedString(source.lastUploadedFileName) || null,
     lastUploadedSizeBytes: asMaybeNumber(source.lastUploadedSizeBytes),
     lastUploadedDestination: asTrimmedString(source.lastUploadedDestination) || null,
