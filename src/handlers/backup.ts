@@ -423,7 +423,7 @@ export async function executeConfiguredBackup(
         uploadVerificationMethod = await verifyUploadedBackupArchive(remoteSession, archive);
         break;
       } catch (error) {
-        await remoteSession.deleteFile(archive.fileName).catch(() => undefined);
+        await remoteSession.rollbackArchive(archive.fileName, upload);
         if (attempt === maxArchiveUploadAttempts) {
           const message = error instanceof Error ? error.message : 'Remote backup ZIP verification failed';
           throw new Error(`Backup archive upload verification failed after ${maxArchiveUploadAttempts} attempts: ${message}`);
@@ -453,6 +453,7 @@ export async function executeConfiguredBackup(
     destination.runtime = await updateBackupDestinationRuntime(storage, destination.id, (runtime) => ({
       ...runtime,
       lastSuccessAt: new Date().toISOString(),
+      lastCleanupError: pruneErrorMessage,
       lastErrorAt: null,
       lastErrorMessage: null,
       lastUploadedFileName: archive.fileName,
@@ -1107,7 +1108,7 @@ export async function handleDeleteAdminRemoteBackup(request: Request, env: Env, 
   const storage = new StorageService(env.DB);
   try {
     const settings = await loadBackupSettings(storage, env, 'UTC');
-    const path = ensureRemoteRestoreCandidate(String(body.path || ''));
+    const path = String(body.path || '');
     const destination = requireBackupDestination(settings, body.destinationId || null);
     await deleteRemoteBackupFile(destination, path);
     await writeAuditLog(storage, actorUser.id, 'admin.backup.remote.delete', 'backup', null, {

@@ -1,4 +1,5 @@
 import { CloudUpload, Save, Trash2 } from 'lucide-preact';
+import { isBackblazeB2 } from '@shared/backup-deletion';
 import type {
   BackupDestinationRecord,
   RemoteBackupBrowserResponse,
@@ -6,7 +7,7 @@ import type {
   S3BackupDestination,
   WebDavBackupDestination,
 } from '@/lib/api/backup';
-import { COMMON_TIME_ZONES, getDestinationTypeLabel } from '@/lib/backup-center';
+import { COMMON_TIME_ZONES, getCleanupWarning, getDestinationTypeLabel } from '@/lib/backup-center';
 import type { RecommendedProvider } from '@/lib/backup-recommendations';
 import { RemoteBackupBrowser } from './RemoteBackupBrowser';
 import { t } from '@/lib/i18n';
@@ -18,6 +19,7 @@ interface BackupDestinationDetailProps {
   selectedRecommendedProvider: RecommendedProvider | null;
   selectedDestination: BackupDestinationRecord | null;
   selectedDestinationIsSaved: boolean;
+  savedDestinationIsB2: boolean;
   canRunSelectedDestination: boolean;
   canBrowseSelectedDestination: boolean;
   disableWhileBusy: boolean;
@@ -387,6 +389,13 @@ export function BackupDestinationDetail(props: BackupDestinationDetailProps) {
             </label>
           </div>
 
+          {isBackblazeB2(props.selectedDestination.destination) && props.selectedDestination.schedule.retentionCount !== null && (
+            <p className="backup-inline-note">{t('txt_backup_b2_retention_notice')}</p>
+          )}
+          {props.selectedDestination.runtime.lastCleanupError && (
+            <p role="alert" className="backup-inline-note">{getCleanupWarning(props.selectedDestination.runtime)}</p>
+          )}
+
           <div className="backup-schedule-attachments-row">
             <BackupIncludeAttachmentsField
               checked={props.selectedDestination.includeAttachments}
@@ -584,6 +593,7 @@ export function BackupDestinationDetail(props: BackupDestinationDetailProps) {
           ) : null}
 
           <RemoteBackupBrowser
+            isB2={props.savedDestinationIsB2}
             canBrowse={props.canBrowseSelectedDestination}
             destinationIsSaved={props.selectedDestinationIsSaved}
             disableWhileBusy={props.disableWhileBusy}
