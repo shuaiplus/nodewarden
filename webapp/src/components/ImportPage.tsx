@@ -1,5 +1,4 @@
 ﻿import { useState } from 'preact/hooks';
-import { argon2idAsync } from '@noble/hashes/argon2.js';
 import { createPortal } from 'preact/compat';
 import { strFromU8, unzipSync, type UnzipFileInfo } from 'fflate';
 import { BlobReader, Uint8ArrayWriter, ZipReader, configure as configureZipJs } from '@zip.js/zip.js';
@@ -21,7 +20,8 @@ import {
   normalizeBitwardenEncryptedAccountImport,
   normalizeBitwardenImport,
 } from '@/lib/import-formats-bitwarden';
-import { base64ToBytes, decryptStr, hkdfExpand, pbkdf2 } from '@/lib/crypto';
+import { type BitwardenPasswordProtectedInput, decryptPasswordProtectedExport } from '@/lib/bitwarden-password-export';
+import { base64ToBytes, decryptStr } from '@/lib/crypto';
 import { t } from '@/lib/i18n';
 import type { Folder } from '@/lib/types';
 
@@ -58,17 +58,6 @@ export interface ImportResultSummary {
   attachmentCount: number;
   importedAttachmentCount: number;
   failedAttachments: Array<{ fileName: string; reason: string }>;
-}
-
-interface BitwardenPasswordProtectedInput extends BitwardenJsonInput {
-  encrypted: true;
-  passwordProtected: true;
-  salt?: string;
-  kdfIterations?: number;
-  kdfMemory?: number;
-  kdfParallelism?: number;
-  kdfType?: number;
-  data?: string;
 }
 
 const COMMON_IMPORT_SOURCE_IDS: ImportSourceId[] = [
@@ -108,69 +97,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function isPasswordProtectedExport(value: unknown): value is BitwardenPasswordProtectedInput {
   return isRecord(value) && value.encrypted === true && value.passwordProtected === true;
-}
-
-async function derivePasswordProtectedFileKey(
-  parsed: BitwardenPasswordProtectedInput,
-  password: string
-): Promise<{ enc: Uint8Array; mac: Uint8Array }> {
-  const salt = String(parsed.salt || '').trim();
-  const iterations = Number(parsed.kdfIterations || 0);
-  const kdfType = Number(parsed.kdfType);
-  if (!salt || !Number.isFinite(iterations) || iterations <= 0) {
-    throw new Error(t('txt_import_invalid_password_protected_file'));
-  }
-
-  let keyMaterial: Uint8Array;
-  if (kdfType === 0) {
-    keyMaterial = await pbkdf2(password, salt, iterations, 32);
-  } else if (kdfType === 1) {
-    const memoryMiB = Number(parsed.kdfMemory || 0);
-    const parallelism = Number(parsed.kdfParallelism || 0);
-    if (!Number.isFinite(memoryMiB) || memoryMiB <= 0 || !Number.isFinite(parallelism) || parallelism <= 0) {
-      throw new Error(t('txt_invalid_argon2id_params'));
-    }
-    const memoryKiB = Math.floor(memoryMiB * 1024);
-    const maxmem = memoryKiB * 1024 + 1024 * 1024;
-    keyMaterial = await argon2idAsync(new TextEncoder().encode(password), new TextEncoder().encode(salt), {
-      t: Math.floor(iterations),
-      m: memoryKiB,
-      p: Math.floor(parallelism),
-      dkLen: 32,
-      maxmem,
-      asyncTick: 10,
-    });
-  } else {
-    throw new Error(t('txt_unsupported_kdf_type', { type: String(kdfType) }));
-  }
-
-  const enc = await hkdfExpand(keyMaterial, 'enc', 32);
-  const mac = await hkdfExpand(keyMaterial, 'mac', 32);
-  return { enc, mac };
-}
-
-async function decryptPasswordProtectedExport(parsed: BitwardenPasswordProtectedInput, password: string): Promise<unknown> {
-  if (!parsed.encKeyValidation_DO_NOT_EDIT || !parsed.data) {
-    throw new Error(t('txt_import_invalid_password_protected_file'));
-  }
-  const pass = String(password || '').trim();
-  if (!pass) {
-    throw new Error(t('txt_import_file_password_required'));
-  }
-
-  const key = await derivePasswordProtectedFileKey(parsed, pass);
-  try {
-    await decryptStr(parsed.encKeyValidation_DO_NOT_EDIT, key.enc, key.mac);
-  } catch {
-    throw new Error(t('txt_invalid_file_password'));
-  }
-
-  const plainJson = await decryptStr(parsed.data, key.enc, key.mac);
-  try {
-    return JSON.parse(plainJson);
-  } catch {
-    throw new Error(t('txt_import_decrypt_failed'));
-  }
 }
 
 function isZipPayload(bytes: Uint8Array): boolean {
@@ -664,9 +590,8 @@ export default function ImportPage({ onImport, onImportEncryptedRaw, accountKeys
   const exportIsZip = exportFormat === 'bitwarden_json_zip' || exportFormat === 'bitwarden_encrypted_json_zip';
 
   async function runExportWithMasterPassword(masterPassword: string) {
-    const filePassword = exportPassword.trim();
     const zipPass = zipPassword.trim();
-    if (exportNeedsFilePassword && !filePassword) {
+    if (exportNeedsFilePassword && !exportPassword.trim()) {
       onNotify('error', t('txt_import_file_password_required'));
       return;
     }
@@ -676,7 +601,7 @@ export default function ImportPage({ onImport, onImportEncryptedRaw, accountKeys
       await onExport({
         format: exportFormat,
         encryptedJsonMode: exportNeedsMode ? encryptedJsonMode : undefined,
-        filePassword,
+        filePassword: exportPassword,
         zipPassword: exportIsZip ? zipPass : '',
         masterPassword,
       });
