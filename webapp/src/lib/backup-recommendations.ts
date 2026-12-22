@@ -1,8 +1,3 @@
-export interface RecommendedStorageLink {
-  name: string;
-  capacity: string;
-}
-
 export interface RecommendedProviderBase {
   id: 'infinicloud' | 'koofr' | 'pcloud' | 'backblaze-b2' | 'cloudflare-r2' | 'tigris';
   name: string;
@@ -21,7 +16,6 @@ export interface KoofrProvider extends RecommendedProviderBase {
   id: 'koofr';
   passwordUrl: string;
   storageUrl: string;
-  linkedStorages: RecommendedStorageLink[];
 }
 
 export interface PcloudProvider extends RecommendedProviderBase {
@@ -65,11 +59,6 @@ export const RECOMMENDED_PROVIDERS: RecommendedProvider[] = [
     signupUrl: 'https://app.koofr.net/signup',
     passwordUrl: 'https://app.koofr.net/app/admin/preferences/password',
     storageUrl: 'https://app.koofr.net/app/storage/',
-    linkedStorages: [
-      { name: 'Google Drive', capacity: '15G' },
-      { name: 'OneDrive', capacity: '5G' },
-      { name: 'Dropbox', capacity: '2G' },
-    ],
   },
   {
     id: 'pcloud',
@@ -107,7 +96,3 @@ export const RECOMMENDED_PROVIDERS: RecommendedProvider[] = [
     accessKeyUrl: 'https://console.storage.dev/createaccesskey',
   },
 ];
-
-export function hasLinkedStorages(provider: RecommendedProvider): provider is KoofrProvider {
-  return provider.id === 'koofr';
-}
