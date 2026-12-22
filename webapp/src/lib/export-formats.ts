@@ -1,8 +1,8 @@
-import { argon2idAsync } from '@noble/hashes/argon2.js';
 import { strToU8, zipSync } from 'fflate';
 import { Uint8ArrayReader, Uint8ArrayWriter, ZipReader, ZipWriter, configure as configureZipJs } from '@zip.js/zip.js';
 import type { PreloginKdfConfig } from './api/auth';
-import { base64ToBytes, bytesToBase64, decryptBw, decryptStr, encryptBw, hkdfExpand, pbkdf2 } from './crypto';
+import { derivePasswordProtectedFileKey } from './bitwarden-password-export';
+import { base64ToBytes, bytesToBase64, decryptBw, decryptStr, encryptBw } from './crypto';
 import type { Cipher, Folder } from './types';
 
 configureZipJs({ useWebWorkers: false });
@@ -598,61 +598,30 @@ export async function buildAccountEncryptedBitwardenJsonString(args: BuildEncryp
   return JSON.stringify(doc, null, 2);
 }
 
-async function derivePasswordProtectedKey(kdf: PreloginKdfConfig, password: string, saltB64: string): Promise<{ enc: Uint8Array; mac: Uint8Array }> {
-  const iterations = Math.max(1, normalizeNumber(kdf.kdfIterations, 600000));
-  const kdfType = normalizeNumber(kdf.kdfType, 0);
-  const saltTextBytes = new TextEncoder().encode(saltB64);
-
-  let keyMaterial: Uint8Array;
-  if (kdfType === 1) {
-    const memoryMiB = Math.max(16, normalizeNumber(kdf.kdfMemory, 64));
-    const parallelism = Math.max(1, normalizeNumber(kdf.kdfParallelism, 4));
-    const memoryKiB = Math.floor(memoryMiB * 1024);
-    const maxmem = memoryKiB * 1024 + 1024 * 1024;
-    keyMaterial = await argon2idAsync(new TextEncoder().encode(password), saltTextBytes, {
-      t: Math.floor(iterations),
-      m: memoryKiB,
-      p: Math.floor(parallelism),
-      dkLen: 32,
-      maxmem,
-      asyncTick: 10,
-    });
-  } else {
-    keyMaterial = await pbkdf2(password, saltTextBytes, iterations, 32);
-  }
-
-  const enc = await hkdfExpand(keyMaterial, 'enc', 32);
-  const mac = await hkdfExpand(keyMaterial, 'mac', 32);
-  return { enc, mac };
-}
-
 export async function buildPasswordProtectedBitwardenJsonString(args: PasswordProtectedArgs): Promise<string> {
-  const password = String(args.password || '').trim();
-  if (!password) throw new Error('File password is required');
+  const { password, kdf } = args;
+  if (!password.trim()) throw new Error('File password is required');
 
-  const salt = crypto.getRandomValues(new Uint8Array(16));
-  const saltB64 = bytesToBase64(salt);
-  const key = await derivePasswordProtectedKey(args.kdf, password, saltB64);
-
+  const params = {
+    salt: bytesToBase64(crypto.getRandomValues(new Uint8Array(16))),
+    kdfType: kdf.kdfType,
+    kdfIterations: kdf.kdfIterations,
+    ...(kdf.kdfType === 1 && {
+      kdfMemory: Math.max(16, kdf.kdfMemory ?? 64),
+      kdfParallelism: Math.max(1, kdf.kdfParallelism ?? 4),
+    }),
+  };
+  const key = await derivePasswordProtectedFileKey(params, password);
   const validation = await encryptBw(new TextEncoder().encode(randomGuid()), key.enc, key.mac);
   const data = await encryptBw(new TextEncoder().encode(args.plaintextJson), key.enc, key.mac);
 
-  const kdfType = normalizeNumber(args.kdf.kdfType, 0);
-  const out: Record<string, unknown> = {
+  return JSON.stringify({
     encrypted: true,
     passwordProtected: true,
-    salt: saltB64,
-    kdfType,
-    kdfIterations: Math.max(1, normalizeNumber(args.kdf.kdfIterations, 600000)),
+    ...params,
     encKeyValidation_DO_NOT_EDIT: validation,
     data,
-  };
-  if (kdfType === 1) {
-    out.kdfMemory = Math.max(16, normalizeNumber(args.kdf.kdfMemory, 64));
-    out.kdfParallelism = Math.max(1, normalizeNumber(args.kdf.kdfParallelism, 4));
-  }
-
-  return JSON.stringify(out, null, 2);
+  }, null, 2);
 }
 
 function sanitizeFileName(name: string): string {

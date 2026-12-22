@@ -8,6 +8,13 @@ export class WebCryptoUnavailableError extends Error {
   }
 }
 
+export class MacMismatchError extends Error {
+  constructor() {
+    super('MAC mismatch');
+    this.name = 'MacMismatchError';
+  }
+}
+
 interface WebCryptoEnvironment {
   crypto?: Crypto;
   isSecureContext?: boolean;
@@ -208,7 +215,7 @@ export async function decryptBwFileData(encrypted: Uint8Array, encKey: Uint8Arra
   const mac = encrypted.slice(17, 49);
   const cipher = encrypted.slice(49);
   const expected = await hmacSha256(macKey, concatBytes(iv, cipher));
-  if (!constantTimeEqual(expected, mac)) throw new Error('MAC mismatch');
+  if (!constantTimeEqual(expected, mac)) throw new MacMismatchError();
   return decryptAesCbc(cipher, encKey, iv);
 }
 
@@ -239,7 +246,7 @@ export async function decryptBw(cipherString: string, encKey: Uint8Array, macKey
   const parsed = parseCipherString(cipherString);
   if (parsed.type === 2 && macKey && parsed.mac) {
     const expected = await hmacSha256(macKey, concatBytes(parsed.iv, parsed.ct));
-    if (!constantTimeEqual(expected, parsed.mac)) throw new Error('MAC mismatch');
+    if (!constantTimeEqual(expected, parsed.mac)) throw new MacMismatchError();
   }
   return decryptAesCbc(parsed.ct, encKey, parsed.iv);
 }
