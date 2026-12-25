@@ -11,9 +11,12 @@ import {
   webVaultNotFoundResponse,
 } from './web-vault-visibility';
 
+const DB_INIT_TIMEOUT_MS = 10_000;
+
+// Never share the pending setup promise between requests. Cloudflare stops a request's work
+// when its client disconnects, so the promise might never settle and every later request
+// waiting on it would hang.
 let dbInitialized = false;
-let dbInitError: string | null = null;
-let dbInitPromise: Promise<void> | null = null;
 
 function normalizeRequestUrl(request: Request): Request {
   const url = new URL(request.url);
@@ -53,31 +56,37 @@ async function maybeServeAsset(request: Request, env: Env): Promise<Response | n
   return addSearchIndexHeaders(request, response);
 }
 
-async function ensureDatabaseInitialized(env: Env): Promise<void> {
-  if (dbInitialized) return;
+// Each request runs its own attempt until one succeeds; the setup steps are safe to repeat.
+async function ensureDatabaseInitialized(env: Env, ctx: ExecutionContext): Promise<boolean> {
+  if (dbInitialized) return true;
 
-  if (!dbInitPromise) {
-    dbInitPromise = (async () => {
-      const storage = new StorageService(env.DB);
-      await storage.initializeDatabase();
-      dbInitialized = true;
-      dbInitError = null;
-    })()
-      .catch((error: unknown) => {
-        console.error('Failed to initialize database:', error);
-        dbInitError = error instanceof Error ? error.message : 'Unknown database initialization error';
-      })
-      .finally(() => {
-        dbInitPromise = null;
-      });
+  const attempt = new StorageService(env.DB).initializeDatabase().then(() => {
+    dbInitialized = true;
+  });
+  // Let a slow first setup finish even if this request times out or its client leaves.
+  ctx.waitUntil(attempt.catch(() => {}));
+
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(
+      () => reject(new Error(`Database initialization timed out after ${DB_INIT_TIMEOUT_MS} ms`)),
+      DB_INIT_TIMEOUT_MS
+    );
+  });
+
+  try {
+    await Promise.race([attempt, timeout]);
+    return true;
+  } catch (error) {
+    console.error('Failed to initialize database:', error);
+    return false;
+  } finally {
+    clearTimeout(timer);
   }
-
-  await dbInitPromise;
 }
 
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
-    void ctx;
     const normalizedRequest = normalizeRequestUrl(request);
     const requestPath = new URL(normalizedRequest.url).pathname;
 
@@ -90,10 +99,8 @@ export default {
       return applyCors(normalizedRequest, assetResponse, env);
     }
 
-    await ensureDatabaseInitialized(env);
-    if (dbInitError) {
-      // Log full error server-side, return generic message to client.
-      console.error('DB init error (not forwarded to client):', dbInitError);
+    if (!(await ensureDatabaseInitialized(env, ctx))) {
+      // The full error is logged server-side; the client gets a generic message.
       const resp = jsonResponse(
         {
           error: 'Database not initialized',
@@ -114,9 +121,8 @@ export default {
 
   async scheduled(controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
     void controller;
-    await ensureDatabaseInitialized(env);
-    if (dbInitError) {
-      console.error('Skipping scheduled backup because DB init failed:', dbInitError);
+    if (!(await ensureDatabaseInitialized(env, ctx))) {
+      console.error('Skipping scheduled backup because DB init failed');
       return;
     }
     ctx.waitUntil(runScheduledBackupIfDue(env).catch((error) => {
