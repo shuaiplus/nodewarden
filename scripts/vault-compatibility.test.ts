@@ -11,6 +11,8 @@ import { updateCipher, buildCipherImportPayload, repairCipherKeyMismatches } fro
 import { importCipherToDraft } from '../webapp/src/lib/app-support';
 import { draftFromCipher } from '../webapp/src/components/vault/vault-page-helpers';
 import { t as translate } from '../webapp/src/lib/i18n';
+import { buildBitwardenCsvString, buildPlainBitwardenJsonDocument } from '../webapp/src/lib/export-formats';
+import { parseBitwardenCsv } from '../webapp/src/lib/import-formats-browser';
 
 const owner = '00000000-0000-4000-8000-000000000001';
 const otherOwner = '00000000-0000-4000-8000-000000000002';
@@ -404,6 +406,69 @@ test('plaintext import keeps linked field IDs attached to the encrypted field', 
   assert.equal(payload.fields[0].linkedId, 100);
   assert.equal(await decryptStr(payload.fields[0].name, enc, mac), 'Linked');
   assert.equal('lastKnownRevisionDate' in payload, false);
+});
+
+const values = (keys: string) => Object.fromEntries(keys.split(' ').map((key) => [key, `${key}: value`]));
+for (const [type, property, record] of [
+  [3, 'card', values('cardholderName brand number expMonth expYear code')],
+  [4, 'identity', values('title firstName middleName lastName username company ssn passportNumber licenseNumber email phone address1 address2 address3 city state postalCode country')],
+  [6, 'bankAccount', values('bankName nameOnAccount accountType accountNumber routingNumber branchNumber pin swiftCode iban bankContactPhone')],
+  [7, 'driversLicense', values('firstName middleName lastName dateOfBirth licenseNumber issuingCountry issuingState issueDate expirationDate issuingAuthority licenseClass')],
+  [8, 'passport', values('surname givenName dateOfBirth sex birthPlace nationality issuingCountry passportNumber passportType nationalIdentificationNumber issuingAuthority issueDate expirationDate')],
+] as const) {
+  test(`CSV export and import keeps the ${property} type, its values and custom fields`, async () => {
+    const csv = buildBitwardenCsvString({ items: [{ type, name: 'Item', [property]: record, fields: [{ name: 'card.note', value: 'mine' }] }] });
+    const [parsed] = parseBitwardenCsv(csv).ciphers as any[];
+    const payload: any = await buildCipherImportPayload(session, importCipherToDraft(parsed, ''));
+    const document: any = await buildPlainBitwardenJsonDocument({
+      folders: [], ciphers: [payload], userEncB64: session.symEncKey, userMacB64: session.symMacKey,
+    });
+    const [item] = document.items;
+    assert.equal(item.type, type);
+    assert.deepEqual({ ...item[property] }, record);
+    // A card treats every `card.` line as its own data, as before.
+    assert.deepEqual(item.fields.map((field: any) => field.name), property === 'card' ? [] : ['card.note']);
+  });
+}
+
+for (const [type, property, record] of [
+  [6, 'bankAccount', values('bankName nameOnAccount accountType accountNumber routingNumber branchNumber pin swiftCode iban bankContactPhone')],
+  [7, 'driversLicense', values('firstName middleName lastName dateOfBirth licenseNumber issuingCountry issuingState issueDate expirationDate issuingAuthority licenseClass')],
+  [8, 'passport', values('surname givenName dateOfBirth sex birthPlace nationality issuingCountry passportNumber passportType nationalIdentificationNumber issuingAuthority issueDate expirationDate')],
+] as const) {
+  test(`CSV export and import keeps a custom field with the same prefix as the ${property} item`, async () => {
+    const csv = buildBitwardenCsvString({ items: [{ type, name: 'Item', [property]: record, fields: [
+      { name: `${property}.note`, value: 'mine' },
+      { name: 'other.note', value: 'keep' },
+    ] }] });
+    const [parsed] = parseBitwardenCsv(csv).ciphers as any[];
+    const payload: any = await buildCipherImportPayload(session, importCipherToDraft(parsed, ''));
+    const document: any = await buildPlainBitwardenJsonDocument({
+      folders: [], ciphers: [payload], userEncB64: session.symEncKey, userMacB64: session.symMacKey,
+    });
+    const [item] = document.items;
+    assert.equal(item.type, type);
+    assert.deepEqual({ ...item[property] }, record);
+    assert.deepEqual(
+      item.fields.map((field: any) => [field.name, field.value]),
+      [[`${property}.note`, 'mine'], ['other.note', 'keep']],
+    );
+  });
+}
+
+test('CSV from Bitwarden itself is still read as logins and notes', () => {
+  const csv = [
+    'folder,favorite,type,name,notes,fields,reprompt,archivedDate,login_uri,login_username,login_password,login_totp',
+    'Work,1,login,Site,,"PIN: 1234",0,,https://example.com,alice,secret,',
+    ',,note,Memo,"first\n\nsecond","passport.number: AB1",0,,,,,',
+  ].join('\r\n');
+  const { ciphers, folders } = parseBitwardenCsv(csv) as any;
+  assert.deepEqual(ciphers.map((cipher: any) => cipher.type), [1, 2]);
+  assert.equal(folders[0].name, 'Work');
+  assert.equal(ciphers[0].login.uris[0].uri, 'https://example.com');
+  assert.equal(ciphers[0].fields[0].value, '1234');
+  assert.equal(ciphers[1].notes, 'first\n\nsecond');
+  assert.equal(ciphers[1].fields[0].name, 'passport.number');
 });
 
 test('a draft cannot be saved into a different item after the selection changes', async (ctx) => {
