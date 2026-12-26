@@ -11,13 +11,20 @@ const NODEWARDEN_CSV_PREFIX_TYPES: Record<string, number> = {
   card: 3,
   identity: 4,
   sshkey: 5,
+  bankaccount: 6,
+  driverslicense: 7,
+  passport: 8,
 };
-const NODEWARDEN_CSV_TYPE_PREFIXES: Record<number, 'card' | 'identity' | 'sshKey'> = {
+type NodeWardenCsvPrefix = 'card' | 'identity' | 'sshKey' | 'bankAccount' | 'driversLicense' | 'passport';
+const NODEWARDEN_CSV_TYPE_PREFIXES: Record<number, NodeWardenCsvPrefix> = {
   3: 'card',
   4: 'identity',
   5: 'sshKey',
+  6: 'bankAccount',
+  7: 'driversLicense',
+  8: 'passport',
 };
-const NODEWARDEN_CSV_OBJECT_FIELDS: Record<'card' | 'identity' | 'sshKey', readonly string[]> = {
+const NODEWARDEN_CSV_OBJECT_FIELDS: Record<NodeWardenCsvPrefix, readonly string[]> = {
   card: ['cardholderName', 'brand', 'number', 'expMonth', 'expYear', 'code'],
   identity: [
     'title',
@@ -40,7 +47,13 @@ const NODEWARDEN_CSV_OBJECT_FIELDS: Record<'card' | 'identity' | 'sshKey', reado
     'country',
   ],
   sshKey: ['privateKey', 'publicKey', 'keyFingerprint', 'fingerprint'],
+  bankAccount: ['bankName', 'nameOnAccount', 'accountType', 'accountNumber', 'routingNumber', 'branchNumber', 'pin', 'swiftCode', 'iban', 'bankContactPhone'],
+  driversLicense: ['firstName', 'middleName', 'lastName', 'dateOfBirth', 'licenseNumber', 'issuingCountry', 'issuingState', 'issueDate', 'expirationDate', 'issuingAuthority', 'licenseClass'],
+  passport: ['surname', 'givenName', 'dateOfBirth', 'sex', 'birthPlace', 'nationality', 'issuingCountry', 'passportNumber', 'passportType', 'nationalIdentificationNumber', 'issuingAuthority', 'issueDate', 'expirationDate'],
 };
+// NodeWarden's own keys never contain `: `, so these lines split at the first
+// one and a value such as "ACME: Ltd" stays whole.
+const NODEWARDEN_CSV_OBJECT_KEY = /^(?:card|identity|sshKey|bankAccount|driversLicense|passport)\.\w+(?=: )/;
 
 // Parse the `fields` CSV column into key-value pairs.
 // Lines without a `: ` delimiter are treated as continuations of the previous
@@ -51,7 +64,7 @@ function parseBitwardenCsvFieldLines(rawFields: unknown): BitwardenCsvFieldLine[
     .map((line) => line.trim())
     .filter(Boolean)
     .reduce<BitwardenCsvFieldLine[]>((acc, line) => {
-      const delim = line.lastIndexOf(': ');
+      const delim = NODEWARDEN_CSV_OBJECT_KEY.exec(line)?.[0].length ?? line.lastIndexOf(': ');
       if (delim < 0) {
         // Continuation line — append to the previous entry's value.
         if (acc.length > 0) {
@@ -84,7 +97,7 @@ function applyBitwardenCustomFields(cipher: Record<string, unknown>, lines: Bitw
   }
 }
 
-function restoreNodeWardenObject(lines: BitwardenCsvFieldLine[], prefix: 'card' | 'identity' | 'sshKey'): Record<string, unknown> {
+function restoreNodeWardenObject(lines: BitwardenCsvFieldLine[], prefix: NodeWardenCsvPrefix): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   const fieldPrefix = `${prefix}.`;
   const allowedKeys = new Set(NODEWARDEN_CSV_OBJECT_FIELDS[prefix]);
@@ -97,15 +110,17 @@ function restoreNodeWardenObject(lines: BitwardenCsvFieldLine[], prefix: 'card' 
   return out;
 }
 
-function nodeWardenMetadataLines(lines: BitwardenCsvFieldLine[]): Set<BitwardenCsvFieldLine> {
+function nodeWardenMetadataLines(lines: BitwardenCsvFieldLine[], prefix: NodeWardenCsvPrefix): Set<BitwardenCsvFieldLine> {
+  // Cards, identities and SSH keys always took every line with their own prefix
+  // as item data. Bank accounts, driving licenses and passports are new: a
+  // custom field named like `bankAccount.note` stayed a custom field when these
+  // items came back as notes, so only the known object keys are item data.
+  const ownPrefix = `${prefix}.`;
+  const knownKeys = new Set(NODEWARDEN_CSV_OBJECT_FIELDS[prefix].map((key) => ownPrefix + key));
+  const legacy = prefix === 'card' || prefix === 'identity' || prefix === 'sshKey';
   return new Set(
-    lines.filter(
-      (line) =>
-        line.key === NODEWARDEN_CSV_TYPE_FIELD ||
-        line.key.startsWith('card.') ||
-        line.key.startsWith('identity.') ||
-        line.key.startsWith('sshKey.')
-    )
+    lines.filter((line) => line.key === NODEWARDEN_CSV_TYPE_FIELD
+      || (legacy ? line.key.startsWith(ownPrefix) : knownKeys.has(line.key)))
   );
 }
 
@@ -174,8 +189,8 @@ export function parseBitwardenCsv(textRaw: string): CiphersImportPayload {
     const type = txt(row.type).toLowerCase() || 'login';
     const fieldLines = parseBitwardenCsvFieldLines(row.fields);
     const restoredNodeWardenType = type === 'note' ? getNodeWardenCsvType(fieldLines) : null;
-    if (restoredNodeWardenType === 3 || restoredNodeWardenType === 4 || restoredNodeWardenType === 5) {
-      const metadataLines = nodeWardenMetadataLines(fieldLines);
+    if (restoredNodeWardenType) {
+      const metadataLines = nodeWardenMetadataLines(fieldLines, NODEWARDEN_CSV_TYPE_PREFIXES[restoredNodeWardenType]);
       const customLines = fieldLines.filter((line) => !metadataLines.has(line));
       const cipher: Record<string, unknown> = {
         type: restoredNodeWardenType,
@@ -191,6 +206,9 @@ export function parseBitwardenCsv(textRaw: string): CiphersImportPayload {
         fields: [],
         passwordHistory: null,
         sshKey: restoredNodeWardenType === 5 ? restoreNodeWardenObject(fieldLines, 'sshKey') : null,
+        bankAccount: restoredNodeWardenType === 6 ? restoreNodeWardenObject(fieldLines, 'bankAccount') : null,
+        driversLicense: restoredNodeWardenType === 7 ? restoreNodeWardenObject(fieldLines, 'driversLicense') : null,
+        passport: restoredNodeWardenType === 8 ? restoreNodeWardenObject(fieldLines, 'passport') : null,
       };
       applyBitwardenCustomFields(cipher, customLines);
       const idx = result.ciphers.push(cipher) - 1;
