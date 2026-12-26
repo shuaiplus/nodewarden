@@ -49,6 +49,10 @@ export function buildConfigResponse(origin: string) {
       'web-push': false,
       'windows-native-credential-sync': true,
     },
+    server: {
+      name: 'NodeWarden',
+      url: 'https://github.com/shuaiplus/nodewarden'
+    },
     object: 'config',
   };
 }
